@@ -427,6 +427,114 @@ def register_customer(id_token: str, full_name: str, referral_coupon: str = None
     }
 
 
+@frappe.whitelist()
+def get_referral_coupon():
+    """Return the referral coupon currently attached to the session patient, if any.
+
+    Session-protected: the patient is resolved from the logged-in user (not a
+    client-supplied id), so a user can only ever read their own coupon.
+    """
+    patient_name = _resolve_patient_for_user()
+    if not patient_name:
+        frappe.throw("No patient record found for your account", http_status_code=404)
+
+    coupon_name = frappe.db.get_value("Patient", patient_name, "referral_coupon")
+    if not coupon_name:
+        return {"applied": False}
+
+    coupon = frappe.db.get_value(
+        "Coupon Code",
+        coupon_name,
+        ["name", "coupon_name", "coupon_code", "coupon_type", "valid_upto"],
+        as_dict=True,
+    )
+    # A dangling link must never crash the call — report "not applied" instead.
+    if not coupon:
+        return {"applied": False}
+
+    return {
+        "applied": True,
+        "coupon_name": coupon.coupon_name,
+        "coupon_code": coupon.coupon_code,
+        "coupon_type": coupon.coupon_type,
+        "valid_upto": coupon.valid_upto,
+    }
+
+
+@frappe.whitelist()
+def apply_referral_coupon(coupon_code: str):
+    """Attach a one-shot referral coupon to the session patient.
+
+    A patient may have at most one coupon for life: once attached it is locked and
+    cannot be changed or replaced. Re-applying (even the same code) is blocked with
+    a clear message.
+    """
+    patient_name = _resolve_patient_for_user()
+    if not patient_name:
+        frappe.throw("No patient record found for your account", http_status_code=404)
+
+    # One-shot guard: if a coupon is already attached, do nothing.
+    if frappe.db.get_value("Patient", patient_name, "referral_coupon"):
+        frappe.throw(
+            "This coupon is already your active referral code",
+            http_status_code=409,
+        )
+
+    if not coupon_code or not coupon_code.strip():
+        frappe.throw("Please enter a coupon code")
+
+    code = coupon_code.strip().upper()
+    check = validate_coupon_code(code)
+    if not check.get("valid"):
+        frappe.throw(check.get("message", "Invalid referral coupon code"), http_status_code=400)
+
+    coupon_name = check.get("coupon_name")
+
+    try:
+        frappe.db.begin()
+        # Re-check inside the transaction to close the window where two concurrent
+        # requests could both pass the outer guard.
+        if frappe.db.get_value("Patient", patient_name, "referral_coupon"):
+            frappe.db.rollback()
+            frappe.throw(
+                "This coupon is already your active referral code",
+                http_status_code=409,
+            )
+
+        used = frappe.db.get_value("Coupon Code", coupon_name, "used") or 0
+        frappe.db.set_value("Coupon Code", coupon_name, "used", used + 1)
+        frappe.db.set_value("Patient", patient_name, "referral_coupon", coupon_name)
+        frappe.db.commit()
+    except frappe.ValidationError:
+        # frappe.throw inside the block above already carried the right message.
+        raise
+    except Exception as e:
+        frappe.db.rollback()
+        frappe.log_error(
+            title="Failed to apply referral coupon",
+            message=frappe.as_json(
+                {"error": str(e), "patient": patient_name, "coupon": coupon_name}
+            ),
+        )
+        frappe.throw("Could not apply your coupon. Please try again later", frappe.ValidationError)
+
+    coupon = frappe.db.get_value(
+        "Coupon Code",
+        coupon_name,
+        ["coupon_name", "coupon_code", "coupon_type", "valid_upto"],
+        as_dict=True,
+    )
+
+    return {
+        "success": True,
+        "applied": True,
+        "coupon_name": coupon.coupon_name if coupon else check.get("coupon_name"),
+        "coupon_code": coupon.coupon_code if coupon else code,
+        "coupon_type": coupon.coupon_type if coupon else check.get("coupon_type"),
+        "valid_upto": coupon.valid_upto if coupon else None,
+    }
+
+
 # Helper/private functions area
 def _get_firebase_app():
     # Use get_app() first so that RQ worker processes (which fork fresh and reset
@@ -555,3 +663,32 @@ def _lookup_user_by_phone(phone):
     # one single query checks for phone with country code and without it
     user = frappe.db.get_value("User", {"mobile_no": ["in", phone_variants]}, "name")
     return phone, user
+
+
+def _resolve_patient_for_user():
+    """Resolve the Patient linked to the currently-logged-in session user.
+
+    Mirrors verify_customer_firebase_token's lookup: the session user's
+    User.mobile_no (stored as +91XXXXXXXXXX) is normalised to the 10-digit form
+    and matched against Patient.mobile, the way register_customer persists it.
+    This is the *server-side* session user — never a client-supplied id — so a
+    user can only ever resolve their own patient record.
+    Returns the Patient name, or None when no matching patient exists.
+    """
+    user = frappe.session.user
+    if not user or user == "Guest":
+        frappe.throw("You must be logged in to manage a referral coupon.", http_status_code=401)
+
+    mobile_no = frappe.db.get_value("User", user, "mobile_no")
+    if not mobile_no:
+        return None
+
+    mobile_no = mobile_no.replace(" ", "")
+    lookup_phone = mobile_no[3:] if mobile_no.startswith("+91") else mobile_no
+
+    patient = frappe.db.get_value("Patient", {"mobile": lookup_phone}, "name")
+    if patient:
+        return patient
+
+    # Fall back in case the mobile_no was stored without the country code.
+    return frappe.db.get_value("Patient", {"mobile": mobile_no}, "name")
