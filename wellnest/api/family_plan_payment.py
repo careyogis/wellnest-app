@@ -24,100 +24,9 @@ PER_PERSON_ADDONS = {
 }
 
 
-def calculate_family_plan_price(config):
-    people = int(config.get("people_covered", 0))
-    consultations = int(config.get("consultations_per_person", 0))
-    digital_records = int(config.get("digital_health_records", 0))
-
-    if not 1 <= people <= 20:
-        frappe.throw(_("Invalid number of people covered."))
-
-    if not 1 <= consultations <= 100:
-        frappe.throw(_("Invalid consultation quantity."))
-
-    if not 0 <= digital_records <= 100:
-        frappe.throw(_("Invalid digital health record quantity."))
-
-    addons = config.get("addons") or {}
-    if not isinstance(addons, dict):
-        frappe.throw(_("Invalid add-on configuration."))
-
-    base = people * consultations * 400
-    base += digital_records * digital_records
-
-    for key, unit_price in ADDON_PRICES.items():
-        addon = addons.get(key) or {}
-
-        if not isinstance(addon, dict):
-            frappe.throw(_("Invalid add-on configuration."))
-
-        selected = addon.get("selected", False)
-        quantity = int(addon.get("quantity", 0))
-
-        if not isinstance(selected, bool):
-            frappe.throw(_("Invalid add-on selection."))
-
-        if quantity < 0 or quantity > 20:
-            frappe.throw(_("Invalid add-on quantity."))
-
-        if selected and quantity < 1:
-            frappe.throw(_("Selected add-ons must have a quantity."))
-
-        if selected:
-            multiplier = people if key in PER_PERSON_ADDONS else 1
-            base += quantity * multiplier * unit_price
-
-    return round(base, 2), round(base * 1.5 * 0.75, 2)
-
-
-def _get_patient():
-    if frappe.session.user == "Guest":
-        frappe.throw(
-            _("Please log in to purchase a Family Plan."),
-            frappe.PermissionError,
-        )
-
-    from wellnest.api.patient_chat import _get_current_patient
-
-    patient = frappe.get_doc("Patient", _get_current_patient())
-
-    if not patient.customer:
-        frappe.throw(_("No Customer account is linked to this patient."))
-
-    return patient
-
-
-def _razorpay_client():
-    key_id = frappe.conf.get("razorpay_key_id")
-    key_secret = frappe.conf.get("razorpay_key_secret")
-
-    if not key_id or not key_secret:
-        frappe.throw(_("Razorpay credentials are not configured."))
-
-    return razorpay.Client(auth=(key_id, key_secret))
-
-
-def _cache_key(token):
-    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
-    return f"family_plan_checkout:{digest}"
-
-
-def _get_order_from_token(token):
-    if not token or len(token) > 200:
-        frappe.throw(_("Invalid or expired checkout link."))
-
-    order_name = frappe.cache.get_value(_cache_key(token))
-
-    if not order_name:
-        frappe.throw(_("This checkout link has expired. Please create a new order."))
-
-    order = frappe.get_doc("Family Plan Order", order_name)
-
-    if order.payment_status not in ("Pending", "Paid"):
-        frappe.throw(_("This order is no longer payable."))
-
-    return order
-
+# ============================================================
+# WHITELISTED API FUNCTIONS
+# ============================================================
 
 @frappe.whitelist()
 def create_family_plan_order(configuration):
@@ -286,3 +195,140 @@ def verify_family_plan_payment(
             "Family Plan Payment Verification Failed",
         )
         raise
+
+
+@frappe.whitelist()
+def get_active_family_plan():
+    patient = _get_patient()
+
+    orders = frappe.get_all(
+        "Family Plan Order",
+        filters={
+            "patient": patient.name,
+            "payment_status": "Paid",
+        },
+        fields=["name", "configuration", "creation"],
+        order_by="creation desc",
+        limit_page_length=1,
+    )
+
+    if not orders:
+        return {
+            "has_active_plan": False,
+            "plan_name": "FREE Plan",
+        }
+
+    try:
+        configuration = json.loads(orders[0].configuration or "{}")
+    except (TypeError, ValueError):
+        configuration = {}
+
+    plan_name = configuration.get("package_name") or "Paid Plan"
+
+    return {
+        "has_active_plan": True,
+        "plan_name": plan_name,
+        "family_plan_order": orders[0].name,
+    }
+
+
+# ============================================================
+# PRIVATE HELPER FUNCTIONS
+# ============================================================
+
+def calculate_family_plan_price(config):
+    people = int(config.get("people_covered", 0))
+    consultations = int(config.get("consultations_per_person", 0))
+    digital_records = int(config.get("digital_health_records", 0))
+
+    if not 1 <= people <= 20:
+        frappe.throw(_("Invalid number of people covered."))
+
+    if not 1 <= consultations <= 100:
+        frappe.throw(_("Invalid consultation quantity."))
+
+    if not 0 <= digital_records <= 100:
+        frappe.throw(_("Invalid digital health record quantity."))
+
+    addons = config.get("addons") or {}
+
+    if not isinstance(addons, dict):
+        frappe.throw(_("Invalid add-on configuration."))
+
+    base = people * consultations * 400
+    base += digital_records * digital_records
+
+    for key, unit_price in ADDON_PRICES.items():
+        addon = addons.get(key) or {}
+
+        if not isinstance(addon, dict):
+            frappe.throw(_("Invalid add-on configuration."))
+
+        selected = addon.get("selected", False)
+        quantity = int(addon.get("quantity", 0))
+
+        if not isinstance(selected, bool):
+            frappe.throw(_("Invalid add-on selection."))
+
+        if quantity < 0 or quantity > 20:
+            frappe.throw(_("Invalid add-on quantity."))
+
+        if selected and quantity < 1:
+            frappe.throw(_("Selected add-ons must have a quantity."))
+
+        if selected:
+            multiplier = people if key in PER_PERSON_ADDONS else 1
+            base += quantity * multiplier * unit_price
+
+    return round(base, 2), round(base * 1.5 * 0.75, 2)
+
+
+def _get_patient():
+    if frappe.session.user == "Guest":
+        frappe.throw(
+            _("Please log in to purchase a Family Plan."),
+            frappe.PermissionError,
+        )
+
+    from wellnest.api.patient_chat import _get_current_patient
+
+    patient = frappe.get_doc("Patient", _get_current_patient())
+
+    if not patient.customer:
+        frappe.throw(_("No Customer account is linked to this patient."))
+
+    return patient
+
+
+def _razorpay_client():
+    key_id = frappe.conf.get("razorpay_key_id")
+    key_secret = frappe.conf.get("razorpay_key_secret")
+
+    if not key_id or not key_secret:
+        frappe.throw(_("Razorpay credentials are not configured."))
+
+    return razorpay.Client(auth=(key_id, key_secret))
+
+
+def _cache_key(token):
+    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    return f"family_plan_checkout:{digest}"
+
+
+def _get_order_from_token(token):
+    if not token or len(token) > 200:
+        frappe.throw(_("Invalid or expired checkout link."))
+
+    order_name = frappe.cache.get_value(_cache_key(token))
+
+    if not order_name:
+        frappe.throw(
+            _("This checkout link has expired. Please create a new order.")
+        )
+
+    order = frappe.get_doc("Family Plan Order", order_name)
+
+    if order.payment_status not in ("Pending", "Paid"):
+        frappe.throw(_("This order is no longer payable."))
+
+    return order
