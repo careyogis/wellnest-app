@@ -29,30 +29,59 @@ def contactUs():
 	return {"status": "success"}
 
 
-@frappe.whitelist()
-def get_customer_for_user(user):
-	customer_name = None
-	# Checks if supplied user is an email or mobile number
-	if "@" in user:
-		contact_name = frappe.db.get_value(
-			"Contact Email", {"email_id": user}, "parent"
-		)
-	else:
-		# fix phone number for proper 'Contact Phone' lookup
-		if not user.startswith("+91"):
-			user = "+91" + user
-		contact_name = frappe.db.get_value(
-			"Contact Phone", {"phone": user}, "parent"
-		)
-		
-	if contact_name:
-		customer_name = frappe.db.get_value(
-			"Dynamic Link",
-			{"link_doctype": "Customer", "parenttype": "Contact", "parent": contact_name},
-			"link_name"
-		)
 
-	return customer_name
+@frappe.whitelist()
+def get_customer_for_user(user=None):
+    """Resolve the Customer associated with a User, email or mobile."""
+
+    user = user or frappe.session.user
+
+    if not user or user == "Guest":
+        frappe.throw("Please log in to continue.")
+
+    contact_name = None
+
+    # First, resolve through the User field on Contact.
+    if "@" in user:
+        contact_name = frappe.db.get_value(
+            "Contact",
+            {"user": user},
+            "name",
+        )
+
+    # Fallback: resolve through Contact Email.
+    if not contact_name and "@" in user:
+        contact_name = frappe.db.get_value(
+            "Contact Email",
+            {"email_id": user},
+            "parent",
+        )
+
+    # Phone-number lookup.
+    elif "@" not in user:
+        phone = user.strip()
+        if not phone.startswith("+91"):
+            phone = "+91" + phone
+
+        contact_name = frappe.db.get_value(
+            "Contact Phone",
+            {"phone": phone},
+            "parent",
+        )
+
+    if not contact_name:
+        return None
+
+    return frappe.db.get_value(
+        "Dynamic Link",
+        {
+            "link_doctype": "Customer",
+            "parenttype": "Contact",
+            "parent": contact_name,
+        },
+        "link_name",
+    )
+
 
 
 @frappe.whitelist()
