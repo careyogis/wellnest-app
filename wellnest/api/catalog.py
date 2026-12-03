@@ -1,7 +1,7 @@
 import frappe
 
 
-@frappe.whitelist()
+@frappe.whitelist(allow_guest=True)
 def get_recommended_packages(parent_group: str = "Packages"):
 	"""
 	Single endpoint replacing 3 sequential calls:
