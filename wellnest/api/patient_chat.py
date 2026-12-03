@@ -463,59 +463,90 @@ def _get_authorized_appointment(appointment_name):
 
 
 def _get_current_customer():
-    """Return the Customer linked to the logged-in patient user."""
+    """Return the Customer linked to the authenticated patient user."""
 
     user = frappe.session.user
 
+    if not user or user == "Guest":
+        frappe.throw(
+            "Please log in to continue.",
+            frappe.AuthenticationError,
+        )
+
+    # First: use the existing Contact -> Customer relationship.
     contact_name = frappe.db.get_value(
         "Contact Email",
         {"email_id": user},
         "parent",
     )
 
-    if not contact_name:
+    if contact_name:
+        customer_name = frappe.db.get_value(
+            "Dynamic Link",
+            {
+                "link_doctype": "Customer",
+                "parenttype": "Contact",
+                "parent": contact_name,
+            },
+            "link_name",
+        )
+
+        if customer_name:
+            return customer_name
+
+    # Fallback: use the authenticated user's registered mobile number.
+    mobile = frappe.db.get_value("User", user, "mobile_no")
+
+    if not mobile:
         frappe.throw(
-            "Customer contact not found.",
+            "No mobile number is registered for this account.",
             frappe.PermissionError,
         )
 
-    customer_name = frappe.db.get_value(
-        "Dynamic Link",
-        {
-            "link_doctype": "Customer",
-            "parenttype": "Contact",
-            "parent": contact_name,
-        },
-        "link_name",
+    normalized_mobile = mobile.replace("+91", "").replace(" ", "").strip()
+
+    patients = frappe.get_all(
+        "Patient",
+        filters={"mobile": normalized_mobile},
+        fields=["name", "customer"],
     )
 
-    if not customer_name:
+    # Never guess when multiple Patient records match.
+    if len(patients) > 1:
         frappe.throw(
-            "Customer not found for the logged-in user.",
+            "Multiple patient records match this account. Please contact support.",
             frappe.PermissionError,
         )
 
-    return customer_name
+    if not patients or not patients[0].customer:
+        frappe.throw(
+            "Customer profile not found. Please complete customer registration.",
+            frappe.PermissionError,
+        )
+
+    return patients[0].customer
 
 
 def _get_current_patient():
-    """Return the Patient linked to the logged-in customer's account."""
+    """Return the Patient belonging to the authenticated customer."""
 
     customer = _get_current_customer()
 
-    patient = frappe.db.get_value(
+    patients = frappe.get_all(
         "Patient",
-        {"customer": customer},
-        "name",
+        filters={"customer": customer},
+        fields=["name"],
+        limit_page_length=2,
     )
 
-    if not patient:
+    if len(patients) != 1:
         frappe.throw(
-            "Patient not found for the logged-in user.",
+            "A unique patient profile could not be found for this account.",
             frappe.PermissionError,
         )
 
-    return patient
+    return patients[0].name
+
 
 
 def _get_authorized_patient_appointment(appointment_name):
