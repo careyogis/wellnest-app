@@ -1,9 +1,11 @@
-{% extends "templates/wellnest_web.html" %}
-
-{% block head_include %}
-  {{ super() }}
-  <link rel="preload" as="image" href="/assets/wellnest/images/main-slider/hospital-anywhere-anytime.jpg" />
-  <script type="application/ld+json">
+{% extends "templates/wellnest_web.html" %} {% block head_include %} {{ super()
+}}
+<link
+  rel="preload"
+  as="image"
+  href="/assets/wellnest/images/main-slider/hospital-anywhere-anytime.jpg"
+/>
+<script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "MedicalBusiness",
@@ -30,7 +32,7 @@
     ],
     "priceRange": "$$"
   }
-  </script>
+</script>
 {% endblock %}
 
 <title>{% block title %}CareYogi - Home Care{% endblock %}</title>
@@ -56,27 +58,38 @@
               <div class="slider-four__content text-center">
                 <p class="anim-elm">CareYogi Digital Hospital</p>
                 <h3 class="anim-elm">Your Hospital, Anywhere, Anytime</h3>
-                <p class="anim-elm">Coordinated clinical care, diagnostics, medicines, emergency support 
-                  <br> and recovery services brought together around the patient at home.
+                <p class="anim-elm">
+                  Coordinated clinical care, diagnostics, medicines, emergency
+                  support <br />
+                  and recovery services brought together around the patient at
+                  home.
                 </p>
-                <a href="#contact-section" class="thm-btn anim-elm">Contact CareYogi</a>
+                <a href="#contact-section" class="thm-btn anim-elm"
+                  >Contact CareYogi</a
+                >
               </div>
             </div>
           </div>
           <div
             class="item slider-four__slide-2"
             style="
-              background-image: url('/assets/wellnest/images/main-slider/clinical-oversight-beyond-hospital.jpg');
+              background-image: url(&quot;/assets/wellnest/images/main-slider/clinical-oversight-beyond-hospital.jpg&quot;);
             "
           >
             <div class="container">
               <div class="slider-four__content text-center">
                 <p class="anim-elm">Hi-Tech, Hi-Touch Care</p>
-                <h3 class="anim-elm">Clinical Oversight Beyond Hospital Walls</h3>
-                <p class="anim-elm">A digitally enabled care model supported by doctors, nurses, attendants, therapists and care coordinators 
-                  <br> with access to complete medical history.
+                <h3 class="anim-elm">
+                  Clinical Oversight Beyond Hospital Walls
+                </h3>
+                <p class="anim-elm">
+                  A digitally enabled care model supported by doctors, nurses,
+                  attendants, therapists and care coordinators <br />
+                  with access to complete medical history.
                 </p>
-                <a href="#our-approach-section" class="thm-btn anim-elm">Explore the Model</a>
+                <a href="#our-approach-section" class="thm-btn anim-elm"
+                  >Explore the Model</a
+                >
               </div>
             </div>
           </div>
@@ -90,10 +103,14 @@
               <div class="slider-four__content text-center">
                 <p class="anim-elm">Built for Family Wellness</p>
                 <h3 class="anim-elm">One Care Partner for the Whole Journey</h3>
-                <p class="anim-elm">From prevention and emergency response to home hospitalization, 
-                  <br> rehabilitation and long-term care.
+                <p class="anim-elm">
+                  From prevention and emergency response to home
+                  hospitalization, <br />
+                  rehabilitation and long-term care.
                 </p>
-                <a href="#services-section" class="thm-btn anim-elm">View Services</a>
+                <a href="#services-section" class="thm-btn anim-elm"
+                  >View Services</a
+                >
               </div>
             </div>
           </div>
@@ -133,11 +150,14 @@
           <div class="col-xl-8">
             <div class="location-finder__content">
               <p>
-                Through a digitally enabled care model with real-time clinical oversight - managed by doctors, nurses, 
-                and care coordinators who stay connected to your loved one around the clock.
+                Through a digitally enabled care model with real-time clinical
+                oversight - managed by doctors, nurses, and care coordinators
+                who stay connected to your loved one around the clock.
               </p>
               <br />
-              <a href="#contact-section" class="thm-btn location-finder__btn">Contact Us</a>
+              <a href="#contact-section" class="thm-btn location-finder__btn"
+                >Contact Us</a
+              >
             </div>
           </div>
         </div>
@@ -156,27 +176,28 @@
         <div class="col-lg-6">
           <div class="about-three__content">
             <div class="block-title">
-              <p class="has-line">
-                Digital Hospital
-              </p>
-              <h3>
-                The Care of a Hospital. The Comfort of Home.
-              </h3>
+              <p class="has-line">Digital Hospital</p>
+              <h3>The Care of a Hospital. The Comfort of Home.</h3>
             </div>
             <p>
-              CareYogi was built for two things that matter most: taking the burden of care off your 
-              family's shoulders, and bringing hospital-grade healthcare right to your doorstep. 
-              At home, we deliver personalized, non-emergency treatment through a verified team of 
-              Doctors, Nurses, Physiotherapists, Speech Therapists, Nutritionists, and Care Professionals — 
-              all coordinated around your life. For emergencies and critical care, our network of 
-              partner hospitals near you ensures you're never without the right level of support.
+              CareYogi was built for two things that matter most: taking the
+              burden of care off your family's shoulders, and bringing
+              hospital-grade healthcare right to your doorstep. At home, we
+              deliver personalized, non-emergency treatment through a verified
+              team of Doctors, Nurses, Physiotherapists, Speech Therapists,
+              Nutritionists, and Care Professionals — all coordinated around
+              your life. For emergencies and critical care, our network of
+              partner hospitals near you ensures you're never without the right
+              level of support.
             </p>
             <p>
-              No traffic. No parking. No files to carry. No history to repeat. No lost hours. 
-              Just precise, compassionate care — built entirely around you
+              No traffic. No parking. No files to carry. No history to repeat.
+              No lost hours. Just precise, compassionate care — built entirely
+              around you
             </p>
             <p>
-              Speak with our team, understand the model, and find your care pathway — in one simple conversation.
+              Speak with our team, understand the model, and find your care
+              pathway — in one simple conversation.
             </p>
           </div>
         </div>
@@ -208,68 +229,120 @@
         <br />
       </div>
       <div class="row high-gutter">
-          <div class="col-lg-4 col-md-6">
-              <div class="service-one__single">
-                  <div class="service-one__content">
-                      <div class="service-one__icon">
-                          <i class="oberlin-icon-doctor"></i>
-                      </div><!-- /.service-one__icon -->
-                      <h3><a href="/doctor-consultation">Doctor Consultation</a></h3>
-                      <p>Expert medical care online, in-clinic, or at home. Access verified specialists, general physicians, AYUSH doctors, and second opinions.</p>
-                      <a href="/doctor-consultation" class="service-one__link"><i class="fa fa-angle-right" aria-label="Learn more"></i></a>
-                  </div><!-- /.service-one__content -->
-              </div><!-- /.service-one__single -->
-          </div><!-- /.col-lg-4 -->
-          <div class="col-lg-4 col-md-6">
-              <div class="service-one__single">
-                  <div class="service-one__content">
-                      <div class="service-one__icon">
-                          <i class="oberlin-icon-disability"></i>
-                      </div><!-- /.service-one__icon -->
-                      <h3><a href="/home-healthcare">Home Healthcare</a></h3>
-                      <p>Skilled nursing, doctor visits, elder care, physiotherapy, chronic disease management, and medical equipment right at your doorstep.</p>
-                      <a href="/home-healthcare" class="service-one__link"><i class="fa fa-angle-right" aria-label="Learn more"></i></a>
-                  </div><!-- /.service-one__content -->
-              </div><!-- /.service-one__single -->
-          </div><!-- /.col-lg-4 -->
-          <div class="col-lg-4 col-md-6">
-              <div class="service-one__single">
-                  <div class="service-one__content">
-                      <div class="service-one__icon">
-                          <i class="oberlin-icon-stethoscope"></i>
-                      </div><!-- /.service-one__icon -->
-                      <h3><a href="/diagnostics-at-home">Diagnostics at Home</a></h3>
-                      <p>Coordinated doorstep lab tests, sample collection, doctor-recommended investigations, and reports saved directly to your Health Vault.</p>
-                      <a href="/diagnostics-at-home" class="service-one__link"><i class="fa fa-angle-right" aria-label="Learn more"></i></a>
-                  </div><!-- /.service-one__content -->
-              </div><!-- /.service-one__single -->
-          </div><!-- /.col-lg-4 -->
-          <div class="col-lg-4 col-md-6">
-              <div class="service-one__single">
-                  <div class="service-one__content">
-                      <div class="service-one__icon">
-                          <i class="oberlin-icon-first-aid"></i>
-                      </div><!-- /.service-one__icon -->
-                      <h3><a href="/medicine-at-home">Medicine at Home</a></h3>
-                      <p>Doorstep prescription delivery, Smart Rx digitization, refill management, connected order history, and family care coordination.</p>
-                      <a href="/medicine-at-home" class="service-one__link"><i class="fa fa-angle-right" aria-label="Learn more"></i></a>
-                  </div><!-- /.service-one__content -->
-              </div><!-- /.service-one__single -->
-          </div><!-- /.col-lg-4 -->
-          <div class="col-lg-4 col-md-6">
-              <div class="service-one__single">
-                  <div class="service-one__content">
-                      <div class="service-one__icon">
-                          <i class="oberlin-icon-phone"></i>
-                      </div><!-- /.service-one__icon -->
-                      <h3><a href="/emergency-assistance">Emergency Assistance</a></h3>
-                      <p>DrRing 1-press wearable alert, SOS app trigger, condition-based emergency kits, 24/7 doctor support, and rapid responder escalation.</p>
-                      <a href="/emergency-assistance" class="service-one__link"><i class="fa fa-angle-right" aria-label="Learn more"></i></a>
-                  </div><!-- /.service-one__content -->
-              </div><!-- /.service-one__single -->
-          </div><!-- /.col-lg-4 -->
-      </div><!-- /.row -->      
-    </div><!-- /.container -->
+        <div class="col-lg-4 col-md-6">
+          <div class="service-one__single">
+            <div class="service-one__content">
+              <div class="service-one__icon">
+                <i class="oberlin-icon-doctor"></i>
+              </div>
+              <!-- /.service-one__icon -->
+              <h3><a href="/doctor-consultation">Doctor Consultation</a></h3>
+              <p>
+                Expert medical care online, in-clinic, or at home. Access
+                verified specialists, general physicians, AYUSH doctors, and
+                second opinions.
+              </p>
+              <a href="/doctor-consultation" class="service-one__link"
+                ><i class="fa fa-angle-right" aria-label="Learn more"></i
+              ></a>
+            </div>
+            <!-- /.service-one__content -->
+          </div>
+          <!-- /.service-one__single -->
+        </div>
+        <!-- /.col-lg-4 -->
+        <div class="col-lg-4 col-md-6">
+          <div class="service-one__single">
+            <div class="service-one__content">
+              <div class="service-one__icon">
+                <i class="oberlin-icon-disability"></i>
+              </div>
+              <!-- /.service-one__icon -->
+              <h3><a href="/home-healthcare">Home Healthcare</a></h3>
+              <p>
+                Skilled nursing, doctor visits, elder care, physiotherapy,
+                chronic disease management, and medical equipment right at your
+                doorstep.
+              </p>
+              <a href="/home-healthcare" class="service-one__link"
+                ><i class="fa fa-angle-right" aria-label="Learn more"></i
+              ></a>
+            </div>
+            <!-- /.service-one__content -->
+          </div>
+          <!-- /.service-one__single -->
+        </div>
+        <!-- /.col-lg-4 -->
+        <div class="col-lg-4 col-md-6">
+          <div class="service-one__single">
+            <div class="service-one__content">
+              <div class="service-one__icon">
+                <i class="oberlin-icon-stethoscope"></i>
+              </div>
+              <!-- /.service-one__icon -->
+              <h3><a href="/diagnostics-at-home">Diagnostics at Home</a></h3>
+              <p>
+                Coordinated doorstep lab tests, sample collection,
+                doctor-recommended investigations, and reports saved directly to
+                your Health Vault.
+              </p>
+              <a href="/diagnostics-at-home" class="service-one__link"
+                ><i class="fa fa-angle-right" aria-label="Learn more"></i
+              ></a>
+            </div>
+            <!-- /.service-one__content -->
+          </div>
+          <!-- /.service-one__single -->
+        </div>
+        <!-- /.col-lg-4 -->
+        <div class="col-lg-4 col-md-6">
+          <div class="service-one__single">
+            <div class="service-one__content">
+              <div class="service-one__icon">
+                <i class="oberlin-icon-first-aid"></i>
+              </div>
+              <!-- /.service-one__icon -->
+              <h3><a href="/medicine-at-home">Medicine at Home</a></h3>
+              <p>
+                Doorstep prescription delivery, Smart Rx digitization, refill
+                management, connected order history, and family care
+                coordination.
+              </p>
+              <a href="/medicine-at-home" class="service-one__link"
+                ><i class="fa fa-angle-right" aria-label="Learn more"></i
+              ></a>
+            </div>
+            <!-- /.service-one__content -->
+          </div>
+          <!-- /.service-one__single -->
+        </div>
+        <!-- /.col-lg-4 -->
+        <div class="col-lg-4 col-md-6">
+          <div class="service-one__single">
+            <div class="service-one__content">
+              <div class="service-one__icon">
+                <i class="oberlin-icon-phone"></i>
+              </div>
+              <!-- /.service-one__icon -->
+              <h3><a href="/emergency-assistance">Emergency Assistance</a></h3>
+              <p>
+                DrRing 1-press wearable alert, SOS app trigger, condition-based
+                emergency kits, 24/7 doctor support, and rapid responder
+                escalation.
+              </p>
+              <a href="/emergency-assistance" class="service-one__link"
+                ><i class="fa fa-angle-right" aria-label="Learn more"></i
+              ></a>
+            </div>
+            <!-- /.service-one__content -->
+          </div>
+          <!-- /.service-one__single -->
+        </div>
+        <!-- /.col-lg-4 -->
+      </div>
+      <!-- /.row -->
+    </div>
+    <!-- /.container -->
   </section>
   <section class="faq-three">
     <div class="container">
@@ -295,47 +368,120 @@
         <div class="col-lg-6" id="our-approach-section">
           <div class="faq-one__block">
             <div class="block-title text-left">
-              <p class="has-line">
-                Our Approach
-              </p>
+              <p class="has-line">Our Approach</p>
               <h3>Hospital systems, home comfort, family visibility.</h3>
             </div>
             <p>
-              The Digital Hospital approach is not just a video consultation or a booking flow. It is a coordinated 
-              care operating model that connects the patient, family, clinical team and service partners around one 
-              care plan.
+              The Digital Hospital approach is not just a video consultation or
+              a booking flow. It is a coordinated care operating model that
+              connects the patient, family, clinical team and service partners
+              around one care plan.
             </p>
             <div class="row mt-4">
               <div class="col-sm-6 mb-3">
                 <div class="service-one__single p-4 text-left h-100 mb-0">
-                  <span style="color: #f7a900; font-weight: 700; display: inline-block; margin-bottom: 8px;">01</span>
-                  <h4 style="font-weight: 700; color: #2d2929; margin-bottom: 10px;">Assess</h4>
-                  <p class="mb-0">Understand the patient condition, home context and urgency.</p>
+                  <span
+                    style="
+                      color: #f7a900;
+                      font-weight: 700;
+                      display: inline-block;
+                      margin-bottom: 8px;
+                    "
+                    >01</span
+                  >
+                  <h4
+                    style="
+                      font-weight: 700;
+                      color: #2d2929;
+                      margin-bottom: 10px;
+                    "
+                  >
+                    Assess
+                  </h4>
+                  <p class="mb-0">
+                    Understand the patient condition, home context and urgency.
+                  </p>
                 </div>
               </div>
               <div class="col-sm-6 mb-3">
                 <div class="service-one__single p-4 text-left h-100 mb-0">
-                  <span style="color: #f7a900; font-weight: 700; display: inline-block; margin-bottom: 8px;">02</span>
-                  <h4 style="font-weight: 700; color: #2d2929; margin-bottom: 10px;">Plan</h4>
-                  <p class="mb-0">Create a practical care pathway with doctors, nurses and coordinators.</p>
+                  <span
+                    style="
+                      color: #f7a900;
+                      font-weight: 700;
+                      display: inline-block;
+                      margin-bottom: 8px;
+                    "
+                    >02</span
+                  >
+                  <h4
+                    style="
+                      font-weight: 700;
+                      color: #2d2929;
+                      margin-bottom: 10px;
+                    "
+                  >
+                    Plan
+                  </h4>
+                  <p class="mb-0">
+                    Create a practical care pathway with doctors, nurses and
+                    coordinators.
+                  </p>
                 </div>
               </div>
               <div class="col-sm-6 mb-3">
                 <div class="service-one__single p-4 text-left h-100 mb-0">
-                  <span style="color: #f7a900; font-weight: 700; display: inline-block; margin-bottom: 8px;">03</span>
-                  <h4 style="font-weight: 700; color: #2d2929; margin-bottom: 10px;">Deliver</h4>
-                  <p class="mb-0">Arrange care staff, equipment, diagnostics, medicines and visits.</p>
+                  <span
+                    style="
+                      color: #f7a900;
+                      font-weight: 700;
+                      display: inline-block;
+                      margin-bottom: 8px;
+                    "
+                    >03</span
+                  >
+                  <h4
+                    style="
+                      font-weight: 700;
+                      color: #2d2929;
+                      margin-bottom: 10px;
+                    "
+                  >
+                    Deliver
+                  </h4>
+                  <p class="mb-0">
+                    Arrange care staff, equipment, diagnostics, medicines and
+                    visits.
+                  </p>
                 </div>
               </div>
               <div class="col-sm-6 mb-3">
                 <div class="service-one__single p-4 text-left h-100 mb-0">
-                  <span style="color: #f7a900; font-weight: 700; display: inline-block; margin-bottom: 8px;">04</span>
-                  <h4 style="font-weight: 700; color: #2d2929; margin-bottom: 10px;">Monitor</h4>
-                  <p class="mb-0">Track progress, escalate when needed and keep families informed.</p>
+                  <span
+                    style="
+                      color: #f7a900;
+                      font-weight: 700;
+                      display: inline-block;
+                      margin-bottom: 8px;
+                    "
+                    >04</span
+                  >
+                  <h4
+                    style="
+                      font-weight: 700;
+                      color: #2d2929;
+                      margin-bottom: 10px;
+                    "
+                  >
+                    Monitor
+                  </h4>
+                  <p class="mb-0">
+                    Track progress, escalate when needed and keep families
+                    informed.
+                  </p>
                 </div>
               </div>
             </div>
-
           </div>
         </div>
       </div>
@@ -345,40 +491,75 @@
   <section class="about-three">
     <div class="container">
       <div class="block-title text-center">
-        <p>
-          Why Choose Us
-        </p>
-        <h3>
-          Advantages of CareYogi™ Digital Hospital
-        </h3>
+        <p>Why Choose Us</p>
+        <h3>Advantages of CareYogi™ Digital Hospital</h3>
       </div>
       <div class="row">
         <div class="col-lg-3 col-md-6 mb-4">
           <div class="service-one__single p-4 text-center h-100 mb-0">
-            <img src="/assets/wellnest/images/new_assets/Doctor%20at%20home.png" alt="Doctor-led personalized care" style="max-height: 80px; width: auto; margin-bottom: 20px;" />
-            <h4 style="font-weight: 700; color: #2d2929; margin-bottom: 10px;">Doctor-led personalized care</h4>
-            <p class="mb-0">Through comprehensive packages, centralized data, expert medical practitioner consultants, and reliable caregivers.</p>
+            <img
+              src="/assets/wellnest/images/new_assets/Doctor%20at%20home.png"
+              alt="Doctor-led personalized care"
+              style="max-height: 80px; width: auto; margin-bottom: 20px"
+            />
+            <h4 style="font-weight: 700; color: #2d2929; margin-bottom: 10px">
+              Doctor-led personalized care
+            </h4>
+            <p class="mb-0">
+              Through comprehensive packages, centralized data, expert medical
+              practitioner consultants, and reliable caregivers.
+            </p>
           </div>
         </div>
         <div class="col-lg-3 col-md-6 mb-4">
           <div class="service-one__single p-4 text-center h-100 mb-0">
-            <img src="/assets/wellnest/images/new_assets/Emergency%20Alert%20%26%20Response.png" alt="Zero Waiting Rooms" style="max-height: 80px; width: auto; margin-bottom: 20px;" />
-            <h4 style="font-weight: 700; color: #2d2929; margin-bottom: 10px;">Zero Waiting Rooms</h4>
-            <p class="mb-0">Your diagnostic intake happens securely on your schedule before you ever step through our doors. Walk in, see your doctor immediately, and move forward.</p>
+            <img
+              src="/assets/wellnest/images/new_assets/Emergency%20Alert%20%26%20Response.png"
+              alt="Zero Waiting Rooms"
+              style="max-height: 80px; width: auto; margin-bottom: 20px"
+            />
+            <h4 style="font-weight: 700; color: #2d2929; margin-bottom: 10px">
+              Zero Waiting Rooms
+            </h4>
+            <p class="mb-0">
+              Your diagnostic intake happens securely on your schedule before
+              you ever step through our doors. Walk in, see your doctor
+              immediately, and move forward.
+            </p>
           </div>
         </div>
         <div class="col-lg-3 col-md-6 mb-4">
           <div class="service-one__single p-4 text-center h-100 mb-0">
-            <img src="/assets/wellnest/images/new_assets/Nursing%20Care%20at%20home.png" alt="The Connected Mind" style="max-height: 80px; width: auto; margin-bottom: 20px;" />
-            <h4 style="font-weight: 700; color: #2d2929; margin-bottom: 10px;">The Connected Mind</h4>
-            <p class="mb-0">Our specialists don't work in separate silos. Your records, lab data, and imaging flow on a single, continuous clinical dashboard, preventing errors before they occur.</p>
+            <img
+              src="/assets/wellnest/images/new_assets/Nursing%20Care%20at%20home.png"
+              alt="The Connected Mind"
+              style="max-height: 80px; width: auto; margin-bottom: 20px"
+            />
+            <h4 style="font-weight: 700; color: #2d2929; margin-bottom: 10px">
+              The Connected Mind
+            </h4>
+            <p class="mb-0">
+              Our specialists don't work in separate silos. Your records, lab
+              data, and imaging flow on a single, continuous clinical dashboard,
+              preventing errors before they occur.
+            </p>
           </div>
         </div>
         <div class="col-lg-3 col-md-6 mb-4">
           <div class="service-one__single p-4 text-center h-100 mb-0">
-            <img src="/assets/wellnest/images/new_assets/Critical%20Care%20at%20home.png" alt="The Borderless Ward" style="max-height: 80px; width: auto; margin-bottom: 20px;" />
-            <h4 style="font-weight: 700; color: #2d2929; margin-bottom: 10px;">The Borderless Ward</h4>
-            <p class="mb-0">Recovery doesn't have to mean sitting in a hospital bed. Our medical-grade continuous monitoring brings ICU-level safety right to the comfort of your home.</p>
+            <img
+              src="/assets/wellnest/images/new_assets/Critical%20Care%20at%20home.png"
+              alt="The Borderless Ward"
+              style="max-height: 80px; width: auto; margin-bottom: 20px"
+            />
+            <h4 style="font-weight: 700; color: #2d2929; margin-bottom: 10px">
+              The Borderless Ward
+            </h4>
+            <p class="mb-0">
+              Recovery doesn't have to mean sitting in a hospital bed. Our
+              medical-grade continuous monitoring brings ICU-level safety right
+              to the comfort of your home.
+            </p>
           </div>
         </div>
       </div>
@@ -501,10 +682,13 @@
                 />
               </div>
               <p class="testimonial-text">
-                <b>In November I had reached out to your team. I was very impressed by how they 
-                  handled the request.  My mom is still reluctant to take assistance so we did not 
-                  move forward with the request. But if we need in the future, 
-                  I will definitely re-engage..
+                <b
+                  >In November I had reached out to your team. I was very
+                  impressed by how they handled the request. My mom is still
+                  reluctant to take assistance so we did not move forward with
+                  the request. But if we need in the future, I will definitely
+                  re-engage..</b
+                >
               </p>
               <h3>Meher Afroz</h3>
               <span>Hyderabad</span>
@@ -703,18 +887,30 @@
             "
           >
             <option value="" disabled selected>Select a Service</option>
-            <option value="Lab Test Collection">Book Lab Tests & Profiles</option>
+            <option value="Lab Test Collection">
+              Book Lab Tests & Profiles
+            </option>
             <option value="Critical Care at Home">Critical Care at Home</option>
             <option value="Dementia Care">Dementia Care</option>
-            <option value="Emergency Assist Silver">Emergency Assist Silver</option>
-            <option value="Family General Health Plan">Family General Health Plan</option>
-            <option value="GDA / Caregiver Attendant">GDA / Caregiver Attendant</option>
+            <option value="Emergency Assist Silver">
+              Emergency Assist Silver
+            </option>
+            <option value="Family General Health Plan">
+              Family General Health Plan
+            </option>
+            <option value="GDA / Caregiver Attendant">
+              GDA / Caregiver Attendant
+            </option>
             <option value="Home Physiotherapist">Home Physiotherapist</option>
             <option value="Hospice Care">Hospice Care</option>
             <option value="Medical Equipments">Medical Equipments</option>
-            <option value="Medicine Delivery Order">Order Prescription Medicines</option>
+            <option value="Medicine Delivery Order">
+              Order Prescription Medicines
+            </option>
             <option value="Palliative Care">Palliative Care</option>
-            <option value="Qualified Nursing Care">Qualified Nursing Care</option>
+            <option value="Qualified Nursing Care">
+              Qualified Nursing Care
+            </option>
             <option value="Speech Therapist">Speech Therapist</option>
             <option value="Other Services">Other Services</option>
           </select>
@@ -788,6 +984,25 @@
     const responseEl = document.getElementById("formResponse");
     const newEntryBtn = document.getElementById("newEntry");
 
+    // Track the first interaction with the Contact Us form
+    let formStartTracked = false;
+
+    form.addEventListener("focusin", () => {
+      if (!formStartTracked && typeof gtag === "function") {
+        gtag("event", "contact_form_start");
+        formStartTracked = true;
+      }
+    });
+
+    // Track actual clicks on the Submit button
+    const submitButton = form.querySelector('button[type="submit"]');
+
+    submitButton.addEventListener("click", () => {
+      if (typeof gtag === "function") {
+        gtag("event", "form_submit_click");
+      }
+    });
+
     form.addEventListener("submit", submitForm);
 
     async function submitForm(e) {
@@ -810,6 +1025,9 @@
         const data = await res.json();
 
         if (data.message) {
+          if (typeof gtag === "function") {
+            gtag("event", "generate_lead");
+          }
           subtitle.style.display = "none";
           form.style.display = "none";
           responseEl.innerText = "";
