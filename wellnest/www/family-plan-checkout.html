@@ -1,188 +1,211 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Family Plan Payment | CareYogi</title>
-  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
-  <style>
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      background: #f5f8f6;
-      font-family: Arial, sans-serif;
-      color: #24332b;
-    }
-    .card {
-      width: min(90%, 420px);
-      box-sizing: border-box;
-      padding: 28px;
-      border-radius: 16px;
-      background: white;
-      box-shadow: 0 8px 32px rgba(0,0,0,.08);
-      text-align: center;
-    }
-    h2 { margin-top: 0; }
-    #status { color: #617269; line-height: 1.5; }
-    button {
-      width: 100%;
-      border: 0;
-      border-radius: 10px;
-      padding: 15px;
-      background: #5bb286;
-      color: white;
-      font-size: 16px;
-      font-weight: bold;
-      cursor: pointer;
-    }
-    button:disabled { opacity: .6; cursor: wait; }
-    #amount { font-size: 28px; font-weight: bold; margin: 20px 0; }
-  </style>
-</head>
-<body>
-  <main class="card">
-    <h2>Family Plan Payment</h2>
-    <p id="status">Preparing your secure payment...</p>
-    <div id="amount"></div>
-    <button id="payButton" disabled>Continue to Payment</button>
-  </main>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Family Plan Payment | CareYogi</title>
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #f5f8f6;
+        font-family: Arial, sans-serif;
+        color: #24332b;
+      }
+      .card {
+        width: min(90%, 420px);
+        box-sizing: border-box;
+        padding: 28px;
+        border-radius: 16px;
+        background: white;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+        text-align: center;
+      }
+      h2 {
+        margin-top: 0;
+      }
+      #status {
+        color: #617269;
+        line-height: 1.5;
+      }
+      button {
+        width: 100%;
+        border: 0;
+        border-radius: 10px;
+        padding: 15px;
+        background: #5bb286;
+        color: white;
+        font-size: 16px;
+        font-weight: bold;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
+      #amount {
+        font-size: 28px;
+        font-weight: bold;
+        margin: 20px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <h2>Family Plan Payment</h2>
+      <p id="status">Preparing your secure payment...</p>
+      <div id="amount"></div>
+      <button id="payButton" disabled>Continue to Payment</button>
+    </main>
 
-  <script>
-    const token = new URLSearchParams(window.location.search).get("token");
-    const statusEl = document.getElementById("status");
-    const amountEl = document.getElementById("amount");
-    const payButton = document.getElementById("payButton");
+    <script>
+      const token = new URLSearchParams(window.location.search).get("token");
+      const statusEl = document.getElementById("status");
+      const amountEl = document.getElementById("amount");
+      const payButton = document.getElementById("payButton");
 
-    let checkoutDetails = null;
-    let paymentCompleted = false;
+      let checkoutDetails = null;
+      let paymentCompleted = false;
 
-    function setStatus(message) {
-      statusEl.textContent = message;
-    }
-
-    async function post(method, payload) {
-      const response = await fetch(`/api/method/wellnest.api.family_plan_payment.${method}`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          "Content-Type": "application/json",
-          "Accept": "application/json",
-          "X-Frappe-CSRF-Token": "{{ csrf_token }}"
-        },
-        body: JSON.stringify(payload)
-      });
-
-      const data = await response.json();
-
-      if (!response.ok || data.exc || data.exception) {
-        throw new Error(data._server_messages
-          ? JSON.parse(data._server_messages).join(" ")
-          : (data.message || "Request failed."));
+      function setStatus(message) {
+        statusEl.textContent = message;
       }
 
-      return data.message;
-    }
+      async function post(method, payload) {
+        const response = await fetch(
+          `/api/method/wellnest.api.family_plan_payment.${method}`,
+          {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json",
+              "X-Frappe-CSRF-Token": "{{ csrf_token }}",
+            },
+            body: JSON.stringify(payload),
+          },
+        );
 
-    async function loadCheckout() {
-      if (!token) {
-        throw new Error("Invalid checkout link.");
-      }
+        const data = await response.json();
 
-      const result = await post("get_family_plan_checkout_details", { token });
-
-      if (result.already_paid) {
-        paymentCompleted = true;
-        setStatus("This Family Plan has already been paid.");
-        return;
-      }
-
-      checkoutDetails = result;
-      amountEl.textContent = `₹${(result.amount / 100).toFixed(2)}`;
-      setStatus("Your Family Plan is ready. Continue to secure payment.");
-      payButton.disabled = false;
-    }
-
-    async function startPayment() {
-      if (!checkoutDetails || paymentCompleted) return;
-
-      payButton.disabled = true;
-      setStatus("Opening secure Razorpay checkout...");
-
-      const options = {
-        key: checkoutDetails.key_id,
-        amount: checkoutDetails.amount,
-        currency: checkoutDetails.currency,
-        name: "CareYogi",
-        description: "Family Plan",
-        order_id: checkoutDetails.razorpay_order_id,
-        prefill: {
-          name: checkoutDetails.patient_name || "Patient"
-        },
-        theme: { color: "#5bb286" },
-        handler: async function(response) {
-          setStatus("Payment received. Verifying securely...");
-          payButton.textContent = "Verifying payment...";
-
-          try {
-            const verification = await post("verify_family_plan_payment", {
-              token: token,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_signature: response.razorpay_signature
-            });
-
-            if (!verification.success) {
-              throw new Error("Payment verification was unsuccessful.");
-            }
-
-            paymentCompleted = true;
-            setStatus("Payment successful! Returning to CareYogi...");
-            amountEl.textContent = "Payment confirmed";
-
-            setTimeout(() => {
-              window.location.href =
-                "careyogi://family-plan-payment-success?order=" +
-                encodeURIComponent(verification.family_plan_order);
-            }, 1200);
-
-          } catch (error) {
-            setStatus(
-              "We could not confirm the payment. Please contact CareYogi support and share your order reference."
-            );
-            payButton.textContent = "Payment verification pending";
-          }
-        },
-        modal: {
-          ondismiss: function() {
-            if (!paymentCompleted) {
-              payButton.disabled = false;
-              payButton.textContent = "Continue to Payment";
-              setStatus("Payment was not completed. You can try again.");
-            }
-          }
+        if (!response.ok || data.exc || data.exception) {
+          throw new Error(
+            data._server_messages
+              ? JSON.parse(data._server_messages).join(" ")
+              : data.message || "Request failed.",
+          );
         }
-      };
 
-      const razorpay = new Razorpay(options);
+        return data.message;
+      }
 
-      razorpay.on("payment.failed", function(response) {
+      async function loadCheckout() {
+        if (!token) {
+          throw new Error("Invalid checkout link.");
+        }
+
+        const result = await post("get_family_plan_checkout_details", {
+          token,
+        });
+
+        if (result.already_paid) {
+          paymentCompleted = true;
+          setStatus("This Family Plan has already been paid.");
+          return;
+        }
+
+        checkoutDetails = result;
+        amountEl.textContent = `₹${(result.amount / 100).toFixed(2)}`;
+        setStatus("Your Family Plan is ready. Continue to secure payment.");
         payButton.disabled = false;
-        payButton.textContent = "Retry Payment";
+      }
+
+      async function startPayment() {
+        if (!checkoutDetails || paymentCompleted) return;
+
+        payButton.disabled = true;
+        setStatus("Opening secure Razorpay checkout...");
+
+        const options = {
+          key: checkoutDetails.key_id,
+          amount: checkoutDetails.amount,
+          currency: checkoutDetails.currency,
+          name: "CareYogi",
+          description: "Family Plan",
+          order_id: checkoutDetails.razorpay_order_id,
+          prefill: {
+            name: checkoutDetails.patient_name || "Patient",
+          },
+          theme: { color: "#5bb286" },
+          handler: async function (response) {
+            setStatus("Payment received. Verifying securely...");
+            payButton.textContent = "Verifying payment...";
+
+            try {
+              const verification = await post("verify_family_plan_payment", {
+                token: token,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_signature: response.razorpay_signature,
+              });
+
+              if (
+                verification.success !== true ||
+                !verification.family_plan_order
+              ) {
+                throw new Error("Payment verification was unsuccessful.");
+              }
+
+              paymentCompleted = true;
+              setStatus("Payment successful! Returning to CareYogi...");
+              amountEl.textContent = "Payment confirmed";
+
+              setTimeout(() => {
+                window.location.href =
+                  "careyogi://family-plan-payment-success?order=" +
+                  encodeURIComponent(verification.family_plan_order);
+              }, 1200);
+            } catch (error) {
+              setStatus(
+                "We could not confirm the payment. Please contact CareYogi support and share your order reference.",
+              );
+              payButton.textContent = "Payment verification pending";
+            }
+          },
+          modal: {
+            ondismiss: function () {
+              if (!paymentCompleted) {
+                payButton.disabled = false;
+                payButton.textContent = "Continue to Payment";
+                setStatus("Payment was not completed. You can try again.");
+              }
+            },
+          },
+        };
+
+        const razorpay = new Razorpay(options);
+
+        razorpay.on("payment.failed", function (response) {
+          payButton.disabled = false;
+          payButton.textContent = "Retry Payment";
+          setStatus(
+            response.error?.description || "Payment failed. Please try again.",
+          );
+        });
+
+        razorpay.open();
+      }
+
+      payButton.addEventListener("click", startPayment);
+
+      loadCheckout().catch((error) => {
         setStatus(
-          response.error?.description || "Payment failed. Please try again."
+          error.message || "Unable to load checkout. Please try again.",
         );
       });
-
-      razorpay.open();
-    }
-
-    payButton.addEventListener("click", startPayment);
-
-    loadCheckout().catch(error => {
-      setStatus(error.message || "Unable to load checkout. Please try again.");
-    });
-  </script>
-</body>
+    </script>
+  </body>
 </html>

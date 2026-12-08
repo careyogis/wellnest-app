@@ -42,6 +42,8 @@ def create_family_plan_order(configuration):
         frappe.throw(_("Invalid Family Plan configuration."))
 
     base_amount, final_amount = calculate_family_plan_price(configuration)
+    # TEMPORARY TEST
+    final_amount = 1.0
 
     order = frappe.get_doc({
         "doctype": "Family Plan Order",
@@ -229,6 +231,32 @@ def get_active_family_plan():
         "has_active_plan": True,
         "plan_name": plan_name,
         "family_plan_order": orders[0].name,
+    }
+
+
+@frappe.whitelist()
+def get_family_plan_order_status(family_plan_order):
+    patient = _get_patient()
+
+    if not family_plan_order:
+        frappe.throw(_("Family Plan Order ID is required."))
+
+    order = frappe.get_doc("Family Plan Order", family_plan_order)
+
+    if order.patient != patient.name:
+        frappe.throw(_("You are not authorized to access this order."))
+
+    try:
+        configuration = json.loads(order.configuration or "{}")
+    except (TypeError, ValueError):
+        configuration = {}
+
+    return {
+        "success": True,
+        "payment_status": order.payment_status,
+        "has_active_plan": order.payment_status == "Paid",
+        "plan_name": configuration.get("package_name") or "Paid Plan",
+        "family_plan_order": order.name,
     }
 
 
