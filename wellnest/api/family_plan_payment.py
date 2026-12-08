@@ -42,8 +42,6 @@ def create_family_plan_order(configuration):
         frappe.throw(_("Invalid Family Plan configuration."))
 
     base_amount, final_amount = calculate_family_plan_price(configuration)
-    # TEMPORARY TEST
-    final_amount = 1.0
 
     order = frappe.get_doc({
         "doctype": "Family Plan Order",
