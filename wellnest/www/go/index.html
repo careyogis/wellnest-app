@@ -1,0 +1,60 @@
+
+{% extends "templates/wellnest_web.html" %}
+
+{% block title %}Continue to CareYogi{% endblock %}
+
+{% block page_content %}
+<div class="container text-center" style="padding: 100px 15px;">
+  <h2>Continue to CareYogi</h2>
+
+  <p id="redirect-message">
+    Redirecting you to CareYogi...
+  </p>
+
+  <p>
+    If you are not redirected,
+    <a id="continue-link" href="https://www.careyogis.com/#contact-section">
+      Continue to CareYogi
+    </a>.
+  </p>
+</div>
+
+<script>
+  (function () {
+    const userAgent = navigator.userAgent || navigator.vendor || "";
+
+    const android = /Android/i.test(userAgent);
+    const ios = /iPhone|iPad|iPod/i.test(userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+    let destination;
+    let linkText;
+    let message;
+
+    if (android) {
+      destination =
+        "https://play.google.com/store/apps/details?id=com.careyogis.careyogi_customer_app";
+
+      linkText = "Open Google Play";
+      message = "Redirecting you to Google Play to get CareYogi...";
+    } else if (ios) {
+      destination =
+        "https://apps.apple.com/in/app/careyogi-customer-app/id6743654792";
+
+      linkText = "Open App Store";
+      message = "Redirecting you to the App Store to get CareYogi...";
+    } else {
+      destination = "https://www.careyogis.com/#contact-section";
+
+      linkText = "Continue to CareYogi website";
+      message = "Redirecting you to the CareYogi website...";
+    }
+
+    document.getElementById("continue-link").href = destination;
+    document.getElementById("continue-link").textContent = linkText;
+    document.getElementById("redirect-message").textContent = message;
+
+    window.location.replace(destination);
+  })();
+</script>
+{% endblock %}

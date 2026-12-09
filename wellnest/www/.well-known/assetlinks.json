@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.careyogis.careyogi_customer_app",
+      "sha256_cert_fingerprints": [
+        "DA:CD:4B:AF:8E:B3:5F:46:66:74:36:63:0D:E7:14:00:0B:3A:3E:28:FD:F3:4E:7A:CA:D3:A4:3C:74:78:9A:AE"
+      ]
+    }
+  }
+]
