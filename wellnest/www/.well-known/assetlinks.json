@@ -7,7 +7,8 @@
       "namespace": "android_app",
       "package_name": "com.careyogis.careyogi_customer_app",
       "sha256_cert_fingerprints": [
-        "DA:CD:4B:AF:8E:B3:5F:46:66:74:36:63:0D:E7:14:00:0B:3A:3E:28:FD:F3:4E:7A:CA:D3:A4:3C:74:78:9A:AE"
+        "DA:CD:4B:AF:8E:B3:5F:46:66:74:36:63:0D:E7:14:00:0B:3A:3E:28:FD:F3:4E:7A:CA:D3:A4:3C:74:78:9A:AE",
+        "35:A2:AD:CC:3F:FB:2C:6B:75:A8:00:AD:FC:07:F8:10:58:B6:AD:E2:E2:8A:D2:D3:AA:AD:B3:A2:37:97:D4:C7"
       ]
     }
   }
