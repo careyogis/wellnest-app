@@ -1,0 +1,17 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "WA25ZRP53W.com.careyogis.careyogi-customer-app"
+        ],
+        "components": [
+          {
+            "/": "/go",
+            "comment": "Open the CareYogi app when users visit the website's consultation or family plan entry point"
+          }
+        ]
+      }
+    ]
+  }
+}
