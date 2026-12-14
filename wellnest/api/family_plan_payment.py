@@ -273,16 +273,17 @@ def calculate_family_plan_price(config):
     if not 1 <= consultations <= 100:
         frappe.throw(_("Invalid consultation quantity."))
 
-    if not 0 <= digital_records <= 100:
-        frappe.throw(_("Invalid digital health record quantity."))
+    if digital_records != people:
+        frappe.throw(
+            _("Digital Health Records must match the number of people covered.")
+        )
 
     addons = config.get("addons") or {}
 
     if not isinstance(addons, dict):
         frappe.throw(_("Invalid add-on configuration."))
 
-    base = people * consultations * 400
-    base += digital_records * digital_records
+    base = (people * consultations * 400) + (people * people)
 
     for key, unit_price in ADDON_PRICES.items():
         addon = addons.get(key) or {}
@@ -296,17 +297,19 @@ def calculate_family_plan_price(config):
         if not isinstance(selected, bool):
             frappe.throw(_("Invalid add-on selection."))
 
-        if quantity < 0 or quantity > 20:
-            frappe.throw(_("Invalid add-on quantity."))
+        expected_quantity = 1 if selected else 0
 
-        if selected and quantity < 1:
-            frappe.throw(_("Selected add-ons must have a quantity."))
+        if quantity != expected_quantity:
+            frappe.throw(_("Invalid add-on quantity."))
 
         if selected:
             multiplier = people if key in PER_PERSON_ADDONS else 1
-            base += quantity * multiplier * unit_price
+            base += multiplier * unit_price
 
-    return round(base, 2), round(base * 1.5 * 0.75, 2)
+    # Excel formula: H21 = H19 * 1.5 * 0.75
+    final_amount = base * 1.5 * 0.75
+
+    return round(base, 2), round(final_amount, 2)
 
 
 def _get_patient():
