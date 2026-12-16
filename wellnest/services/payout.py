@@ -1,7 +1,7 @@
 # Copyright (c) 2026, CareYogi and contributors
 # For license information, please see license.txt
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 import frappe
 from frappe.utils import getdate, nowdate, flt
 
@@ -30,31 +30,24 @@ def get_eligible_appointments(practitioner=None, start_date=None, end_date=None)
     - payout_status is 'Accrued' (or empty/None)
     - practitioner_payout is not set
     """
-    filters = {
-        "status": "Completed",
-        "consultation_type": "Online",
-        "payment_status": "Paid",
-    }
-
-    if practitioner:
-        filters["practitioner"] = practitioner
-
     conditions = [
         "(payout_status = 'Accrued' OR payout_status IS NULL OR payout_status = '')",
         "(practitioner_payout IS NULL OR practitioner_payout = '')",
+        "status = 'Completed'",
+        "consultation_type = 'Online'",
+        "payment_status = 'Paid'",
     ]
+    params = {}
 
     if start_date:
-        conditions.append(f"scheduled_time >= '{start_date} 00:00:00'")
+        conditions.append("scheduled_time >= %(start_date)s")
+        params["start_date"] = f"{start_date} 00:00:00"
     if end_date:
-        conditions.append(f"scheduled_time <= '{end_date} 23:59:59'")
-
+        conditions.append("scheduled_time <= %(end_date)s")
+        params["end_date"] = f"{end_date} 23:59:59"
     if practitioner:
-        conditions.append(f"practitioner = '{practitioner}'")
-
-    conditions.append("status = 'Completed'")
-    conditions.append("consultation_type = 'Online'")
-    conditions.append("payment_status = 'Paid'")
+        conditions.append("practitioner = %(practitioner)s")
+        params["practitioner"] = practitioner
 
     where_clause = " AND ".join(conditions)
     query = f"""
@@ -66,12 +59,13 @@ def get_eligible_appointments(practitioner=None, start_date=None, end_date=None)
 		ORDER BY scheduled_time ASC
 	"""
 
-    return frappe.db.sql(query, as_dict=True)
+    return frappe.db.sql(query, params, as_dict=True)
 
 
-def create_payout_for_practitioner(practitioner, start_date, end_date, appointments=None):
+def create_payout_for_practitioner(practitioner, start_date=None, end_date=None, appointments=None):
     """
     Creates a draft Practitioner Payout document for a doctor for the given period.
+    When start_date or end_date is omitted, derives cycle dates from appointments.
     """
     if appointments is None:
         appointments = get_eligible_appointments(
@@ -83,11 +77,21 @@ def create_payout_for_practitioner(practitioner, start_date, end_date, appointme
     if not appointments:
         return None
 
+    appt_dates = [getdate(appt.scheduled_time) for appt in appointments if appt.get("scheduled_time")]
+    fallback_date = getdate(end_date or nowdate())
+    cycle_start_date = getdate(start_date) if start_date else (min(appt_dates) if appt_dates else fallback_date)
+    cycle_end_date = getdate(end_date) if end_date else (max(appt_dates) if appt_dates else cycle_start_date)
+    if cycle_end_date < cycle_start_date:
+        cycle_end_date = cycle_start_date
+
     online_charge = flt(frappe.db.get_value("Practitioner", practitioner, "online_charge") or 0.0)
 
     items = []
+    appointments_with_rate = []
+    appointments_without_rate = []
     for appt in appointments:
-        rate = flt(appt.practitioner_payout_rate) if flt(appt.practitioner_payout_rate) > 0 else online_charge
+        existing_rate = flt(appt.practitioner_payout_rate)
+        rate = existing_rate if existing_rate > 0 else online_charge
 
         items.append(
             {
@@ -95,31 +99,45 @@ def create_payout_for_practitioner(practitioner, start_date, end_date, appointme
                 "payout_rate": rate,
             }
         )
+        if existing_rate > 0:
+            appointments_with_rate.append(appt.name)
+        else:
+            appointments_without_rate.append(appt.name)
 
     payout = frappe.get_doc(
         {
             "doctype": "Practitioner Payout",
             "practitioner": practitioner,
-            "cycle_start_date": start_date,
-            "cycle_end_date": end_date,
+            "cycle_start_date": cycle_start_date.strftime("%Y-%m-%d"),
+            "cycle_end_date": cycle_end_date.strftime("%Y-%m-%d"),
             "status": "Draft",
             "items": items,
         }
     )
     payout.insert(ignore_permissions=True)
 
-    # Mark appointments as In Payout
-    appointment_names = [appt.name for appt in appointments]
-    frappe.db.set_value(
-        "Patient Appointment",
-        {"name": ["in", appointment_names]},
-        {
-            "payout_status": "In Payout",
-            "practitioner_payout": payout.name,
-            "practitioner_payout_rate": online_charge,
-        },
-        update_modified=False,
-    )
+    # Mark appointments as In Payout without overwriting historical positive rates
+    if appointments_without_rate:
+        frappe.db.set_value(
+            "Patient Appointment",
+            {"name": ["in", appointments_without_rate]},
+            {
+                "payout_status": "In Payout",
+                "practitioner_payout": payout.name,
+                "practitioner_payout_rate": online_charge,
+            },
+            update_modified=False,
+        )
+    if appointments_with_rate:
+        frappe.db.set_value(
+            "Patient Appointment",
+            {"name": ["in", appointments_with_rate]},
+            {
+                "payout_status": "In Payout",
+                "practitioner_payout": payout.name,
+            },
+            update_modified=False,
+        )
 
     return payout
 
@@ -128,17 +146,25 @@ def create_payout_for_practitioner(practitioner, start_date, end_date, appointme
 def generate_weekly_payouts(start_date=None, end_date=None):
     """
     Automated cron and Care Ops callable function to generate
-    weekly payouts for all practitioners with unbilled completed appointments.
+    payouts for all practitioners with unbilled Accrued completed appointments
+    up to end_date (defaulting to the preceding Sunday when omitted).
     """
-    if not start_date or not end_date:
-        start_date, end_date = get_preceding_week_dates()
+    if not end_date:
+        _, preceding_sunday = get_preceding_week_dates()
+        if start_date and getdate(start_date) > getdate(preceding_sunday):
+            end_date = nowdate()
+        else:
+            end_date = preceding_sunday
 
     eligible_appts = get_eligible_appointments(start_date=start_date, end_date=end_date)
+    period_label = f"period {start_date} to {end_date}" if start_date else f"all accrued appointments up to {end_date}"
+
     if not eligible_appts:
-        frappe.logger().info(f"No eligible teleconsultations found for period {start_date} to {end_date}.")
+        msg = f"No eligible teleconsultations found for {period_label}."
+        frappe.logger().info(msg)
         return {
             "success": True,
-            "message": f"No eligible teleconsultations found for period {start_date} to {end_date}.",
+            "message": msg,
             "payouts_created": 0,
             "payout_names": [],
         }
@@ -168,7 +194,7 @@ def generate_weekly_payouts(start_date=None, end_date=None):
     frappe.db.commit()
     return {
         "success": True,
-        "message": f"Generated {len(created_payouts)} payout batches for period {start_date} to {end_date}.",
+        "message": f"Generated {len(created_payouts)} payout batches for {period_label}.",
         "payouts_created": len(created_payouts),
         "payout_names": created_payouts,
     }
