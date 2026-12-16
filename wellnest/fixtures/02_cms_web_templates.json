@@ -1,0 +1,91 @@
+[
+ {
+  "docstatus": 0,
+  "doctype": "Web Template",
+  "fields": [],
+  "modified": "2026-12-14 16:08:59.715498",
+  "module": "Website",
+  "name": "FAQ Section",
+  "standard": 0,
+  "template": "\n{% set faqs = frappe.get_all(\n    \"CMS FAQ Test\",\n    filters={\"published\": 1},\n    fields=[\n        \"question\",\n        \"answer\",\n        \"category\",\n        \"display_order\"\n    ],\n    order_by=\"display_order asc, creation asc\"\n) %}\n\n{% set categories = [] %}\n{% set category_keys = [] %}\n\n{% for faq in faqs %}\n    {% set category = (faq.category or \"\") | trim or \"General\" %}\n    {% set category_key = category | lower %}\n\n    {% if category_key not in category_keys %}\n        {% set _ = category_keys.append(category_key) %}\n        {% set _ = categories.append(category) %}\n    {% endif %}\n{% endfor %}\n\n<section\n    id=\"faq\"\n    class=\"cy-faq-section\"\n    style=\"\n        background: #f1f5f3;\n        padding: 65px 20px;\n        width: 100%;\n        box-sizing: border-box;\n        scroll-margin-top: 100px;\n    \"\n>\n\n    <div style=\"\n        max-width: 950px;\n        width: 100%;\n        margin: 0 auto;\n    \">\n\n        <!-- FAQ Section Header -->\n\n        <div style=\"\n            text-align: center;\n            margin-bottom: 35px;\n        \">\n\n            <p style=\"\n                color: #087d85;\n                font-size: 14px;\n                font-weight: 700;\n                letter-spacing: 2px;\n                margin: 0 0 12px;\n                text-transform: uppercase;\n            \">\n                QUESTIONS\n            </p>\n\n            <h2 style=\"\n                color: #354323;\n                font-size: clamp(26px, 4vw, 42px);\n                font-weight: 700;\n                line-height: 1.3;\n                margin: 0 0 15px;\n            \">\n                Good to know before you download.\n            </h2>\n\n            <p style=\"\n                color: #647067;\n                font-size: 16px;\n                line-height: 1.6;\n                margin: 0;\n            \">\n                Find answers to frequently asked questions.\n            </p>\n\n        </div>\n\n\n        <!-- Category Filter -->\n\n        {% if faqs %}\n\n        <div style=\"\n            display: flex;\n            align-items: flex-end;\n            justify-content: space-between;\n            flex-wrap: wrap;\n            gap: 15px;\n            margin-bottom: 30px;\n        \">\n\n            <label style=\"\n                display: block;\n                width: 100%;\n                max-width: 320px;\n                margin: 0;\n            \">\n\n                <span style=\"\n                    display: block;\n                    color: #354323;\n                    font-size: 14px;\n                    font-weight: 600;\n                    margin-bottom: 8px;\n                \">\n                    FAQ Category\n                </span>\n\n                <select\n                    class=\"cy-faq-category-select\"\n                    aria-label=\"Filter FAQs by category\"\n                    style=\"\n                        width: 100%;\n                        padding: 12px 15px;\n                        border: 1px solid #cddbd4;\n                        border-radius: 8px;\n                        background: #ffffff;\n                        color: #354323;\n                        font-size: 15px;\n                        cursor: pointer;\n                        box-sizing: border-box;\n                    \"\n                    onchange=\"\n                        var section = this.closest('.cy-faq-section');\n                        var selected = this.value;\n                        var total = 0;\n\n                        section.querySelectorAll('.cy-faq-group').forEach(function(group) {\n                            var visible = selected === '' || group.dataset.category === selected;\n\n                            group.style.display = visible ? '' : 'none';\n\n                            if (visible) {\n                                total += group.querySelectorAll('.cy-faq-item').length;\n                            } else {\n                                group.querySelectorAll('details').forEach(function(item) {\n                                    item.open = false;\n                                });\n                            }\n                        });\n\n                        section.querySelector('.cy-faq-total').textContent =\n                            'Showing ' + total + (total === 1 ? ' FAQ' : ' FAQs');\n                    \"\n                >\n\n                    <option value=\"\">\n                        All Categories\n                    </option>\n\n                    {% for category in categories %}\n\n                    <option value=\"{{ category | lower | e }}\">\n                        {{ category | e }}\n                    </option>\n\n                    {% endfor %}\n\n                </select>\n\n            </label>\n\n            <div\n                class=\"cy-faq-total\"\n                aria-live=\"polite\"\n                style=\"\n                    color: #647067;\n                    font-size: 14px;\n                    font-weight: 500;\n                    padding-bottom: 10px;\n                \"\n            >\n                Showing {{ faqs | length }}\n                {{ \"FAQ\" if faqs | length == 1 else \"FAQs\" }}\n            </div>\n\n        </div>\n\n        {% endif %}\n\n\n        <!-- Category-wise FAQ Groups -->\n\n        {% for category in categories %}\n\n            {% set category_faqs = [] %}\n\n            {% for faq in faqs %}\n\n                {% set faq_category = (faq.category or \"\") | trim or \"General\" %}\n\n                {% if faq_category | lower == category | lower %}\n                    {% set _ = category_faqs.append(faq) %}\n                {% endif %}\n\n            {% endfor %}\n\n\n            <div\n                class=\"cy-faq-group\"\n                data-category=\"{{ category | lower | e }}\"\n                style=\"\n                    margin-bottom: 35px;\n                \"\n            >\n\n                <!-- Category Heading -->\n\n                <div style=\"\n                    display: flex;\n                    align-items: center;\n                    flex-wrap: wrap;\n                    gap: 12px;\n                    margin-bottom: 18px;\n                \">\n\n                    <h3 style=\"\n                        color: #354323;\n                        font-size: clamp(20px, 3vw, 24px);\n                        font-weight: 700;\n                        margin: 0;\n                    \">\n                        {{ category | e }}\n                    </h3>\n\n                    <div style=\"\n                        flex: 1;\n                        min-width: 20px;\n                        height: 2px;\n                        background: #c6ad70;\n                    \">\n                    </div>\n\n                    <span style=\"\n                        color: #647067;\n                        font-size: 13px;\n                        white-space: nowrap;\n                    \">\n                        {{ category_faqs | length }}\n                        {{ \"FAQ\" if category_faqs | length == 1 else \"FAQs\" }}\n                    </span>\n\n                </div>\n\n\n                <!-- FAQ Items -->\n\n                {% for faq in category_faqs %}\n\n                <details\n                    class=\"cy-faq-item\"\n                    style=\"\n                        background: #ffffff;\n                        border: 1px solid #dce5df;\n                        border-radius: 10px;\n                        margin-bottom: 12px;\n                        overflow: hidden;\n                        box-shadow: 0 2px 6px rgba(0,0,0,0.025);\n                    \"\n                    ontoggle=\"\n                        var icon = this.querySelector('.cy-faq-icon');\n\n                        if (icon) {\n                            icon.textContent = this.open ? '−' : '+';\n                        }\n\n                        this.style.borderColor =\n                            this.open ? '#087d85' : '#dce5df';\n                    \"\n                >\n\n                    <!-- Question -->\n\n                    <summary style=\"\n                        display: flex;\n                        align-items: center;\n                        justify-content: space-between;\n                        gap: 15px;\n                        padding: 18px 20px;\n                        cursor: pointer;\n                        list-style: none;\n                        color: #354323;\n                        font-size: 16px;\n                        font-weight: 600;\n                        line-height: 1.5;\n                    \">\n\n                        <span style=\"\n                            flex: 1;\n                            min-width: 0;\n                            overflow-wrap: anywhere;\n                        \">\n                            {{ faq.question | e }}\n                        </span>\n\n                        <span\n                            class=\"cy-faq-icon\"\n                            aria-hidden=\"true\"\n                            style=\"\n                                display: inline-flex;\n                                align-items: center;\n                                justify-content: center;\n                                width: 30px;\n                                height: 30px;\n                                flex-shrink: 0;\n                                border-radius: 50%;\n                                background: #e8f3f1;\n                                color: #087d85;\n                                font-size: 22px;\n                                font-weight: 500;\n                                line-height: 1;\n                            \"\n                        >\n                            +\n                        </span>\n\n                    </summary>\n\n\n                    <!-- Answer -->\n\n                    <div style=\"\n                        padding: 0 20px 20px;\n                        color: #647067;\n                        font-size: 15px;\n                        line-height: 1.8;\n                        overflow-wrap: anywhere;\n                    \">\n\n                        <div style=\"\n                            border-top: 1px solid #e5ece8;\n                            padding-top: 15px;\n                        \">\n\n                            {{ (faq.answer or \"\") | striptags | e }}\n\n                        </div>\n\n                    </div>\n\n                </details>\n\n                {% endfor %}\n\n            </div>\n\n        {% endfor %}\n\n\n        <!-- Empty State -->\n\n        {% if not faqs %}\n\n        <div style=\"\n            background: #ffffff;\n            border: 1px solid #dce5df;\n            border-radius: 10px;\n            padding: 35px 20px;\n            text-align: center;\n            color: #647067;\n            font-size: 16px;\n        \">\n            No frequently asked questions are available at the moment.\n        </div>\n\n        {% endif %}\n\n    </div>\n\n</section>\n",
+  "type": "Section"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Web Template",
+  "fields": [
+   {
+    "default": null,
+    "fieldname": "section_label",
+    "fieldtype": "Data",
+    "label": "Section Label",
+    "options": null,
+    "parent": "Hero Section",
+    "parentfield": "fields",
+    "parenttype": "Web Template",
+    "reqd": 0
+   },
+   {
+    "default": null,
+    "fieldname": "heading",
+    "fieldtype": "Data",
+    "label": "Heading",
+    "options": null,
+    "parent": "Hero Section",
+    "parentfield": "fields",
+    "parenttype": "Web Template",
+    "reqd": 0
+   },
+   {
+    "default": null,
+    "fieldname": "description",
+    "fieldtype": "Small Text",
+    "label": "Description",
+    "options": null,
+    "parent": "Hero Section",
+    "parentfield": "fields",
+    "parenttype": "Web Template",
+    "reqd": 0
+   },
+   {
+    "default": null,
+    "fieldname": "button_label",
+    "fieldtype": "Data",
+    "label": "Button Label",
+    "options": null,
+    "parent": "Hero Section",
+    "parentfield": "fields",
+    "parenttype": "Web Template",
+    "reqd": 0
+   },
+   {
+    "default": null,
+    "fieldname": "button_url",
+    "fieldtype": "Data",
+    "label": "Button URL",
+    "options": null,
+    "parent": "Hero Section",
+    "parentfield": "fields",
+    "parenttype": "Web Template",
+    "reqd": 0
+   },
+   {
+    "default": null,
+    "fieldname": "background_image",
+    "fieldtype": "Attach Image",
+    "label": "Background Image",
+    "options": null,
+    "parent": "Hero Section",
+    "parentfield": "fields",
+    "parenttype": "Web Template",
+    "reqd": 0
+   }
+  ],
+  "modified": "2026-12-14 16:47:30.868338",
+  "module": "Website",
+  "name": "Hero Section",
+  "standard": 0,
+  "template": "\n<section\n    class=\"cy-cms-hero\"\n    style=\"\n        width: 100%;\n        box-sizing: border-box;\n        margin: 30px auto 50px;\n        padding: clamp(40px, 6vw, 90px) 25px;\n        background-color: #f1f5f3;\n        border-radius: 12px;\n        position: relative;\n        overflow: hidden;\n    \"\n>\n\n    {% if background_image %}\n        <img\n            src=\"{{ background_image | e }}\"\n            alt=\"\"\n            style=\"\n                position: absolute;\n                inset: 0;\n                width: 100%;\n                height: 100%;\n                object-fit: cover;\n                opacity: 0.12;\n                pointer-events: none;\n            \"\n        >\n    {% endif %}\n\n    <div style=\"\n        position: relative;\n        max-width: 1000px;\n        margin: 0 auto;\n        text-align: center;\n    \">\n\n        <!-- Section Label -->\n\n        <p style=\"\n            color: #087d85;\n            font-size: 14px;\n            font-weight: 700;\n            letter-spacing: 2px;\n            text-transform: uppercase;\n            margin: 0 0 18px;\n        \">\n            {{ (section_label or \"Healthcare Made Simple\") | e }}\n        </p>\n\n\n        <!-- Main Heading -->\n\n        <h1 style=\"\n            color: #354323;\n            font-size: clamp(30px, 4.5vw, 54px);\n            font-weight: 700;\n            line-height: 1.25;\n            max-width: 850px;\n            margin: 0 auto 22px;\n            overflow-wrap: anywhere;\n        \">\n            {{ (heading or \"Quality healthcare, wherever you are.\") | e }}\n        </h1>\n\n\n        <!-- Description -->\n\n        <p style=\"\n            color: #647067;\n            font-size: clamp(15px, 2vw, 18px);\n            line-height: 1.8;\n            max-width: 750px;\n            margin: 0 auto 32px;\n            overflow-wrap: anywhere;\n        \">\n            {{ (description or \"Experienced doctors. Affordable consultations. Quality care from the comfort of your home.\") | e }}\n        </p>\n\n\n        <!-- Action Button -->\n\n        {% set action_url = (button_url or \"#faq\") | trim %}\n\n        {% if action_url.startswith(\"#\")\n            or (action_url.startswith(\"/\") and not action_url.startswith(\"//\"))\n            or action_url.startswith(\"https://\") %}\n\n        <a\n            href=\"{{ action_url | e }}\"\n            style=\"\n                display: inline-flex;\n                align-items: center;\n                justify-content: center;\n                gap: 10px;\n                padding: 15px 32px;\n                background: #087d85;\n                color: #ffffff;\n                border: 1px solid #087d85;\n                border-radius: 8px;\n                font-size: 16px;\n                font-weight: 600;\n                text-decoration: none;\n                cursor: pointer;\n                box-sizing: border-box;\n                transition: background 0.2s ease;\n            \"\n            onmouseenter=\"this.style.backgroundColor='#06666d';\"\n            onmouseleave=\"this.style.backgroundColor='#087d85';\"\n        >\n            {{ (button_label or \"Explore FAQs\") | e }}\n\n            <span aria-hidden=\"true\" style=\"font-size: 20px;\">\n                &#8594;\n            </span>\n        </a>\n\n        {% endif %}\n\n    </div>\n\n</section>\n",
+  "type": "Section"
+ }
+]
