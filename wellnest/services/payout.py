@@ -20,13 +20,15 @@ def get_preceding_week_dates(reference_date=None):
     return prev_monday.strftime("%Y-%m-%d"), prev_sunday.strftime("%Y-%m-%d")
 
 
+
 def get_eligible_appointments(practitioner=None, start_date=None, end_date=None):
     """
     Queries appointments eligible for doctor payout.
+
     Eligible criteria:
     - status == 'Completed'
     - consultation_type == 'Online'
-    - payment_status == 'Paid'
+    - payment_status == 'Paid' OR is_first_free_consultation == 1
     - payout_status is 'Accrued' (or empty/None)
     - practitioner_payout is not set
     """
@@ -35,29 +37,33 @@ def get_eligible_appointments(practitioner=None, start_date=None, end_date=None)
         "(practitioner_payout IS NULL OR practitioner_payout = '')",
         "status = 'Completed'",
         "consultation_type = 'Online'",
-        "payment_status = 'Paid'",
+        "(payment_status = 'Paid' OR is_first_free_consultation = 1)",
     ]
+
     params = {}
 
     if start_date:
         conditions.append("scheduled_time >= %(start_date)s")
         params["start_date"] = f"{start_date} 00:00:00"
+
     if end_date:
         conditions.append("scheduled_time <= %(end_date)s")
         params["end_date"] = f"{end_date} 23:59:59"
+
     if practitioner:
         conditions.append("practitioner = %(practitioner)s")
         params["practitioner"] = practitioner
 
     where_clause = " AND ".join(conditions)
+
     query = f"""
-		SELECT
-			name, practitioner, patient, scheduled_time,
-			consultation_fee, practitioner_payout_rate
-		FROM `tabPatient Appointment`
-		WHERE {where_clause}
-		ORDER BY scheduled_time ASC
-	"""
+        SELECT
+            name, practitioner, patient, scheduled_time,
+            consultation_fee, practitioner_payout_rate
+        FROM `tabPatient Appointment`
+        WHERE {where_clause}
+        ORDER BY scheduled_time ASC
+    """
 
     return frappe.db.sql(query, params, as_dict=True)
 

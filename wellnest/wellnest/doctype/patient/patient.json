@@ -11,6 +11,8 @@
   "gender",
   "emergency_contact",
   "referral_coupon",
+  "first_free_consultation_status",
+  "first_free_consultation_appointment",
   "column_break_cpfu",
   "full_name",
   "date_of_birth",
@@ -19,7 +21,7 @@
   "address",
   "ice",
   "family_members"
- ],
+],
  "fields": [
   {
    "fieldname": "customer",
@@ -90,6 +92,25 @@
    "fieldtype": "Link",
    "label": "Referral Coupon",
    "options": "Coupon Code"
+  },
+  {
+   "fieldname": "first_free_consultation_status",
+   "fieldtype": "Select",
+   "label": "First Free Consultation Status",
+   "options": "Available\nReserved\nUsed",
+   "default": "Available",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 0
+  },
+  {
+   "fieldname": "first_free_consultation_appointment",
+   "fieldtype": "Link",
+   "label": "First Free Consultation Appointment",
+   "options": "Patient Appointment",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_list_view": 0
   }
  ],
  "index_web_pages_for_search": 1,

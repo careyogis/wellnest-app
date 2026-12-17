@@ -47,20 +47,76 @@ class PatientAppointment(Document):
             event_time=now_datetime(),
         )
 
+def sync_first_free_consultation_entitlement(self):
+    """
+    Update the patient's first-free consultation entitlement
+    when the associated appointment is completed or cancelled.
+    """
+
+    if not frappe.utils.cint(self.is_first_free_consultation):
+        return
+
+    if not self.patient:
+        return
+
+    patient_appointment = frappe.db.get_value(
+        "Patient",
+        self.patient,
+        "first_free_consultation_appointment",
+    )
+
+    # Only update the entitlement if this appointment owns the reservation.
+    if patient_appointment != self.name:
+        return
+
+    if self.status == "Completed":
+        frappe.db.set_value(
+            "Patient",
+            self.patient,
+            "first_free_consultation_status",
+            "Used",
+            update_modified=False,
+        )
+
+    elif self.status in ("Cancelled", "Cancelled by Doctor"):
+        frappe.db.set_value(
+            "Patient",
+            self.patient,
+            {
+                "first_free_consultation_status": "Available",
+                "first_free_consultation_appointment": None,
+            },
+            update_modified=False,
+        )
+
     def handle_payout_accrual(self):
         if (
             self.status == "Completed"
             and self.consultation_type == "Online"
-            and self.payment_status == "Paid"
+            and (
+                self.payment_status == "Paid"
+                or frappe.utils.cint(self.is_first_free_consultation)
+            )
         ):
             if not self.practitioner_payout_rate and self.practitioner:
-                online_charge = frappe.db.get_value("Practitioner", self.practitioner, "online_charge") or 0.0
+                online_charge = frappe.db.get_value(
+                    "Practitioner",
+                    self.practitioner,
+                    "online_charge",
+                ) or 0.0
+
                 self.practitioner_payout_rate = online_charge
 
             if not self.payout_status:
                 self.payout_status = "Accrued"
 
+
     def on_update(self):
+        previous_doc = self.get_doc_before_save()
+
+        if previous_doc and previous_doc.status != self.status:
+            self.sync_first_free_consultation_entitlement()
+
         if not (
             (self.has_value_changed("status") or self.has_value_changed("scheduled_time"))
             and self.status == "Scheduled"
@@ -308,6 +364,8 @@ def end_consultation(appointment):
         )
 
     appointment.db_set("status", "Completed")
+    appointment.status = "Completed"
+    appointment.sync_first_free_consultation_entitlement()
 
     completed_at = now_datetime()
 
@@ -317,7 +375,13 @@ def end_consultation(appointment):
         completed_at,
     )
 
-    if appointment.consultation_type == "Online" and appointment.payment_status == "Paid":
+    if (
+       appointment.consultation_type == "Online"
+       and (
+            appointment.payment_status == "Paid"
+            or frappe.utils.cint(appointment.is_first_free_consultation)
+        )
+    ):
         online_charge = frappe.db.get_value("Practitioner", appointment.practitioner, "online_charge") or 0.0
         payout_updates = {"practitioner_payout_rate": online_charge}
         if not appointment.payout_status:
