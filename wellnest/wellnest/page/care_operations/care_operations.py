@@ -394,9 +394,13 @@ def get_payment_alerts():
         })
 
     # Scenario 2: Payment Pending
+    # First-free consultations must not generate payment alerts.
     unpaid_appointments = frappe.get_all(
         "Patient Appointment",
-        filters={"payment_status": "Unpaid"},
+        filters={
+            "payment_status": "Unpaid",
+            "is_first_free_consultation": 0,
+        },
         fields=["name", "patient", "payment_status", "modified"],
         order_by="modified desc",
     )
@@ -433,7 +437,10 @@ def get_payment_alerts():
             JOIN `tabPractitioner` p ON pa.practitioner = p.name
             WHERE pa.status = 'Completed'
               AND pa.consultation_type = 'Online'
-              AND pa.payment_status = 'Paid'
+                            AND (
+                  pa.payment_status = 'Paid'
+                  OR pa.is_first_free_consultation = 1
+              )
               AND (pa.payout_status = 'Accrued' OR pa.payout_status IS NULL OR pa.payout_status = '')
               AND (p.supplier IS NULL OR p.supplier = '')
         """, as_dict=True)
@@ -542,6 +549,7 @@ def get_customer_journey_alerts():
         "Patient Appointment",
         filters={
             "payment_status": "Unpaid",
+            "is_first_free_consultation": 0,
             "status": ["in", ["Scheduled", "Unverified"]],
             "modified": ["<=", threshold],
         },

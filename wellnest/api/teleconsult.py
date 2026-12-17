@@ -12,6 +12,88 @@ def check_free_follow_up_eligibility(practitioner, patient):
     """Return whether the patient qualifies for a free follow-up with the same doctor."""
     return _is_free_follow_up_eligible(practitioner, patient)
 
+def _get_first_free_consultation_offer_end_date():
+    """
+    Return the configured last booking date for the first-free consultation offer.
+
+    The default offer end date is 31 January 2027.
+    It can be overridden through site_config.json.
+    """
+    configured_date = frappe.conf.get(
+        "first_free_consultation_offer_end_date",
+        "2027-01-31",
+    )
+
+    try:
+        return frappe.utils.getdate(configured_date)
+    except (TypeError, ValueError):
+        frappe.log_error(
+            title="Invalid First Free Consultation Offer End Date",
+            message=f"Configured value: {configured_date}",
+        )
+        return None
+
+
+def _is_first_free_consultation_offer_active():
+    """
+    The offer is available for bookings made on or before the configured end date.
+    """
+    end_date = _get_first_free_consultation_offer_end_date()
+
+    if not end_date:
+        return False
+
+    return frappe.utils.getdate(frappe.utils.nowdate()) <= end_date
+
+
+@frappe.whitelist()
+def check_first_free_consultation_eligibility(patient):
+    """
+    Check whether a patient can use their first free consultation.
+
+    Eligibility is independent of practitioner and specialty.
+    """
+    if not frappe.session.user or frappe.session.user == "Guest":
+        frappe.throw(
+            "Please log in to check consultation eligibility.",
+            frappe.PermissionError,
+        )
+
+    if not frappe.db.exists("Patient", patient):
+        frappe.throw(
+            "Patient record not found.",
+            frappe.DoesNotExistError,
+        )
+
+    patient_doc = frappe.get_doc("Patient", patient)
+
+    if not frappe.has_permission("Patient", "read", patient_doc):
+        frappe.throw(
+            "You are not authorized to access this patient's information.",
+            frappe.PermissionError,
+        )
+
+    status = (
+        patient_doc.first_free_consultation_status
+        or "Available"
+    )
+
+    end_date = _get_first_free_consultation_offer_end_date()
+    offer_active = _is_first_free_consultation_offer_active()
+
+    eligible = (
+        status == "Available"
+        and offer_active
+    )
+
+    return {
+        "eligible": eligible,
+        "status": status,
+        "offer_active": offer_active,
+        "offer_end_date": str(end_date) if end_date else None,
+        "appointment": patient_doc.first_free_consultation_appointment,
+    }
+
 
 @frappe.whitelist()
 def get_agora_token(channel_name, uid=1001, role="publisher"):
@@ -33,6 +115,7 @@ def get_agora_token(channel_name, uid=1001, role="publisher"):
     return {"rtcToken": token, "appId": app_id}
 
 
+
 @frappe.whitelist()
 def book_appointment(
     practitioner,
@@ -45,48 +128,145 @@ def book_appointment(
     follow_up_of=None,
 ):
     """
-    Creates a Patient Appointment in Unverified status.
+    Create a Patient Appointment.
 
-    If the caller marks this as a follow-up, we validate that the patient had a
-    paid consultation with the same practitioner within the last 7 days.
+    Booking priority:
+    1. Existing free follow-up eligibility is handled by its existing rules.
+    2. Otherwise, an eligible patient receives their first consultation free.
+    3. All other bookings follow the existing paid booking flow.
+
+    First-free entitlement is reserved atomically against the Patient record.
     """
-    follow_up_flag = bool(is_follow_up)
+
+    follow_up_flag = frappe.utils.cint(is_follow_up)
     follow_up_reference = follow_up_of or None
 
+    if not frappe.db.exists("Patient", patient):
+        frappe.throw(
+            "Patient record not found.",
+            frappe.ValidationError,
+        )
+
+    if not frappe.db.exists("Practitioner", practitioner):
+        frappe.throw(
+            "Practitioner not found.",
+            frappe.ValidationError,
+        )
+
+    first_free_flag = False
+
     if follow_up_flag:
-        eligibility = _is_free_follow_up_eligible(practitioner, patient)
+
+        eligibility = _is_free_follow_up_eligible(
+            practitioner,
+            patient,
+        )
+
         if not eligibility["eligible"]:
             frappe.throw(
-                "Follow-up is only free when booked within 7 days of a paid consultation with the same doctor.",
+                "Follow-up is only free when booked within 7 days "
+                "of a paid consultation with the same doctor.",
                 frappe.ValidationError,
             )
 
         if not follow_up_reference:
-            follow_up_reference = eligibility.get("previous_appointment_id")
+            follow_up_reference = eligibility.get(
+                "previous_appointment_id"
+            )
 
         if not follow_up_reference:
-            frappe.throw("A prior paid consultation is required to book a free follow-up.", frappe.ValidationError)
+            frappe.throw(
+                "A prior paid consultation is required "
+                "to book a free follow-up.",
+                frappe.ValidationError,
+            )
 
         consultation_fee = 0
 
-    appointment = frappe.get_doc(
-        {
-            "doctype": "Patient Appointment",
-            "practitioner": practitioner,
-            "patient": patient,
-            "scheduled_time": scheduled_time,
-            "consultation_type": consultation_type,
-            "consultation_fee": consultation_fee,
-            "main_complaints": main_complaints,
-            "status": "Scheduled" if follow_up_flag else "Unverified",
-            "is_follow_up": 1 if follow_up_flag else 0,
-            "follow_up_of": follow_up_reference,
-        }
-    )
+    elif (
+        consultation_type == "Online"
+        and _is_first_free_consultation_offer_active()
+    ):
+
+        patient_rows = frappe.db.sql(
+            """
+            SELECT
+                name,
+                first_free_consultation_status
+            FROM `tabPatient`
+            WHERE name = %s
+            FOR UPDATE
+            """,
+            (patient,),
+            as_dict=True,
+        )
+
+        if not patient_rows:
+            frappe.throw(
+                "Patient record not found.",
+                frappe.ValidationError,
+            )
+
+        current_status = (
+            patient_rows[0].first_free_consultation_status
+            or "Available"
+        )
+
+        if current_status == "Available":
+            first_free_flag = True
+            consultation_fee = 0
+
+    appointment_values = {
+    "doctype": "Patient Appointment",
+    "practitioner": practitioner,
+    "patient": patient,
+    "scheduled_time": scheduled_time,
+    "consultation_type": consultation_type,
+    "consultation_fee": consultation_fee,
+    "main_complaints": main_complaints,
+    "status": (
+        "Scheduled"
+        if follow_up_flag or first_free_flag
+        else "Unverified"
+    ),
+    "is_follow_up": 1 if follow_up_flag else 0,
+    "follow_up_of": follow_up_reference,
+    "is_first_free_consultation": (
+        1 if first_free_flag else 0
+    ),
+}
+
+    if first_free_flag:
+       appointment_values["payment_status"] = "Unpaid"
+
+    appointment = frappe.get_doc(appointment_values)
+
     appointment.insert(ignore_permissions=True)
 
-    # 2. Return the appointment name
-    return {"name": appointment.name}
+    if first_free_flag:
+
+        frappe.db.set_value(
+            "Patient",
+            patient,
+            {
+                "first_free_consultation_status": "Reserved",
+                "first_free_consultation_appointment": appointment.name,
+            },
+            update_modified=False,
+        )
+
+    return {
+        "name": appointment.name,
+        "is_first_free_consultation": first_free_flag,
+        "is_follow_up": bool(follow_up_flag),
+        "consultation_fee": consultation_fee,
+        "payment_required": (
+            not first_free_flag
+            and not follow_up_flag
+            and frappe.utils.flt(consultation_fee) > 0
+        ),
+    }
+
 
 
 @frappe.whitelist()
@@ -113,6 +293,27 @@ def report_doctor_noshow(appointment_id):
 
     appointment.status = "No Show"
     appointment.save(ignore_permissions=True)
+
+    # Restore first-free entitlement when the customer reports
+    # that the doctor did not attend the appointment.
+    if frappe.utils.cint(appointment.is_first_free_consultation):
+        reserved_appointment = frappe.db.get_value(
+            "Patient",
+            appointment.patient,
+            "first_free_consultation_appointment",
+        )
+
+        # Restore only if this appointment owns the reservation.
+        if reserved_appointment == appointment.name:
+            frappe.db.set_value(
+                "Patient",
+                appointment.patient,
+                {
+                    "first_free_consultation_status": "Available",
+                    "first_free_consultation_appointment": None,
+                },
+                update_modified=False,
+            )
 
     # Create an Issue for the support team to investigate
     issue = frappe.get_doc(

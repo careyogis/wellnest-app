@@ -12,6 +12,7 @@
   "status",
   "patient_chat_messages",
   "is_follow_up",
+  "is_first_free_consultation",
   "follow_up_of",
   "column_break_tele",
   "consultation_fee",
@@ -138,6 +139,15 @@
    "fieldname": "is_follow_up",
    "fieldtype": "Check",
    "label": "Is Follow Up"
+  },
+  {
+  "default": "0",
+  "fieldname": "is_first_free_consultation",
+  "fieldtype": "Check",
+  "label": "Is First Free Consultation",
+  "read_only": 1,
+  "no_copy": 1,
+  "in_list_view": 0
   },
   {
    "fieldname": "follow_up_of",
