@@ -47,50 +47,53 @@ class PatientAppointment(Document):
             event_time=now_datetime(),
         )
 
-def sync_first_free_consultation_entitlement(self):
-    """
-    Update the patient's first-free consultation entitlement
-    when the associated appointment is completed or cancelled.
-    """
+    def sync_first_free_consultation_entitlement(self):
+        """
+        Update the patient's first-free consultation entitlement
+        when the associated appointment is completed or cancelled.
+        """
+        if not frappe.utils.cint(self.is_first_free_consultation):
+            return
 
-    if not frappe.utils.cint(self.is_first_free_consultation):
-        return
+        if not self.patient:
+            return
 
-    if not self.patient:
-        return
-
-    patient_appointment = frappe.db.get_value(
-        "Patient",
-        self.patient,
-        "first_free_consultation_appointment",
-    )
-
-    # Only update the entitlement if this appointment owns the reservation.
-    if patient_appointment != self.name:
-        return
-
-    if self.status == "Completed":
-        frappe.db.set_value(
+        patient_appointment = frappe.db.get_value(
             "Patient",
             self.patient,
-            "first_free_consultation_status",
-            "Used",
-            update_modified=False,
+            "first_free_consultation_appointment",
         )
 
-    elif self.status in ("Cancelled", "Cancelled by Doctor"):
-        frappe.db.set_value(
-            "Patient",
-            self.patient,
-            {
-                "first_free_consultation_status": "Available",
-                "first_free_consultation_appointment": None,
-            },
-            update_modified=False,
-        )
+        if patient_appointment != self.name:
+            return
+
+        if self.status == "Completed":
+            frappe.db.set_value(
+                "Patient",
+                self.patient,
+                "first_free_consultation_status",
+                "Used",
+                update_modified=False,
+            )
+
+        elif self.status in ("Cancelled", "Cancelled by Doctor"):
+            frappe.db.set_value(
+                "Patient",
+                self.patient,
+                {
+                    "first_free_consultation_status": "Available",
+                    "first_free_consultation_appointment": None,
+                },
+                update_modified=False,
+            )
 
     def handle_payout_accrual(self):
-        if (
+        """
+        Accrue practitioner payout for completed online appointments.
+
+        Paid appointments and first-free consultations are both eligible.
+        """
+        if not (
             self.status == "Completed"
             and self.consultation_type == "Online"
             and (
@@ -98,17 +101,20 @@ def sync_first_free_consultation_entitlement(self):
                 or frappe.utils.cint(self.is_first_free_consultation)
             )
         ):
-            if not self.practitioner_payout_rate and self.practitioner:
-                online_charge = frappe.db.get_value(
-                    "Practitioner",
-                    self.practitioner,
-                    "online_charge",
-                ) or 0.0
+            return
 
-                self.practitioner_payout_rate = online_charge
+        if not self.practitioner_payout_rate and self.practitioner:
+            online_charge = frappe.db.get_value(
+                "Practitioner",
+                self.practitioner,
+                "online_charge",
+            ) or 0.0
 
-            if not self.payout_status:
-                self.payout_status = "Accrued"
+            self.practitioner_payout_rate = online_charge
+
+        if not self.payout_status:
+            self.payout_status = "Accrued"
+
 
 
     def on_update(self):
@@ -187,7 +193,7 @@ def sync_first_free_consultation_entitlement(self):
                     "title": "Upcoming doctor appointment",
                     "body": f"You have an upcoming appointment with {practitioner.full_name} at {formatted_date_time}.",
                     "target_audience": "Specific Patient",
-                    "patient": patient,
+                    "patient": self.patient,
                     "scheduled_time": (frappe.utils.add_to_date(self.scheduled_time, minutes=-15)),
                 }
             )
