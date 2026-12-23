@@ -23,7 +23,6 @@ def execute():
         new_name,
         force=True,
         merge=False,
-        ignore_permissions=True,
         show_alert=False,
         rebuild_search=False,
     )
