@@ -16,10 +16,16 @@
   "follow_up_of",
   "column_break_tele",
   "consultation_fee",
+  "original_consultation_fee",
+  "marketing_expense_amount",
+  "applied_coupon_code",
+  "coupon_redemption_status",
   "practitioner_payout_rate",
   "payout_status",
   "practitioner_payout",
   "sales_invoice",
+  "razorpay_order_id",
+  "payment_order_created_at",
   "payment_status",
   "main_complaints",
   "consultation_type",
@@ -90,6 +96,37 @@
    "label": "Consultation Fee"
   },
   {
+   "fieldname": "original_consultation_fee",
+   "fieldtype": "Currency",
+   "label": "Original Consultation Fee",
+   "read_only": 1,
+   "no_copy": 1
+  },
+    {
+   "default": "0",
+   "fieldname": "marketing_expense_amount",
+   "fieldtype": "Currency",
+   "label": "Marketing Expense",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "applied_coupon_code",
+   "fieldtype": "Link",
+   "label": "Applied Coupon Code",
+   "options": "Coupon Code",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "coupon_redemption_status",
+   "fieldtype": "Select",
+   "label": "Coupon Redemption Status",
+   "options": "\nRedeemed\nReleased",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
    "fieldname": "practitioner_payout_rate",
    "fieldtype": "Currency",
    "label": "Practitioner Payout Rate",
@@ -109,11 +146,25 @@
    "options": "Practitioner Payout",
    "read_only": 1
   },
-  {
+    {
    "fieldname": "sales_invoice",
    "fieldtype": "Link",
    "label": "Sales Invoice",
    "options": "Sales Invoice"
+  },
+  {
+   "fieldname": "razorpay_order_id",
+   "fieldtype": "Data",
+   "label": "Razorpay Order ID",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "payment_order_created_at",
+   "fieldtype": "Datetime",
+   "label": "Payment Order Created At",
+   "read_only": 1,
+   "no_copy": 1
   },
   {
    "default": "Unpaid",

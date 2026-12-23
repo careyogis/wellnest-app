@@ -7,6 +7,10 @@ from select import select
 
 import frappe
 from frappe.website.website_generator import WebsiteGenerator
+from wellnest.services.consultation_pricing import (
+    calculate_consultation_prices,
+    get_active_teleconsultation_discount_pct,
+)
 from collections.abc import Iterable
 from frappe.utils.data import comma_and
 import re
@@ -584,23 +588,7 @@ def search_doctors(query=None, specialty=None):
     from frappe.utils import nowdate
 
     # check if any active promotion is configured
-    active_discount_rule = frappe.db.sql(
-        """
-        SELECT pr.discount_percentage
-        FROM `tabPricing Rule` pr
-        INNER JOIN `tabPricing Rule Item Code` pri
-            ON pri.parent = pr.name
-        WHERE pri.item_code = %s
-        AND pr.disable = 0
-        AND pr.valid_from <= %s
-        AND pr.valid_upto >= %s
-        LIMIT 1
-    """,
-        ("Teleconsultation", nowdate(), nowdate()),
-        as_dict=True,
-    )
-
-    active_discount_pct = active_discount_rule[0].discount_percentage if active_discount_rule else 0
+    active_discount_pct = get_active_teleconsultation_discount_pct()
 
 
     # Build WHERE clause manually
@@ -692,12 +680,18 @@ def search_doctors(query=None, specialty=None):
         language_map.setdefault(row.parent, []).append(row.spoken_language_option)
 
     result = []
-    # Apply price markup and any ongoing discounts
+    # Apply the shared consultation pricing calculation.
     for p in practitioners:
         doc = dict(p)
-        doc["original_online_charge"] = math.ceil(doc["original_online_charge"] * 1.25 * 25) / 25
-        doc["discount_pct"] = active_discount_pct
-        doc["discounted_price"] = int(doc["original_online_charge"] * (1 - active_discount_pct / 100))
+
+        pricing = calculate_consultation_prices(
+            doc["original_online_charge"],
+            active_discount_pct,
+        )
+
+        doc["original_online_charge"] = pricing["original_price"]
+        doc["discount_pct"] = pricing["discount_pct"]
+        doc["discounted_price"] = pricing["discounted_price"]
         doc["education_history"] = education_map.get(p.name, [])
         doc["languages_known"] = language_map.get(p.name, [])
         result.append(doc)

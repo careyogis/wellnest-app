@@ -16,28 +16,98 @@ def get_razorpay_client():
 @frappe.whitelist(allow_guest=True)
 def create_payment_order(service_id):
     """
-    Creates a Razorpay order and returns details to the frontend.
+    Create or reuse a Razorpay order for an unpaid appointment.
+
+    The appointment row is locked to prevent concurrent order creation
+    and to coordinate with appointment expiry.
     """
-    # Fetch invoice details
-    frappe.flags.ignore_permissions = True
-    patient_appointment = frappe.get_value("Patient Appointment", service_id, ["name", "patient", "consultation_fee"], as_dict=True)
-    frappe.flags.ignore_permissions = False
-    price_inr = patient_appointment.consultation_fee or 1
-    member_id = patient_appointment.patient
+    appointment_rows = frappe.db.sql(
+        """
+        SELECT name
+        FROM `tabPatient Appointment`
+        WHERE name = %s
+        FOR UPDATE
+        """,
+        (service_id,),
+        as_dict=True,
+    )
+
+    if not appointment_rows:
+        frappe.throw(
+            _("Appointment not found."),
+            frappe.ValidationError,
+        )
+
+    appointment = frappe.get_doc(
+        "Patient Appointment",
+        service_id,
+    )
+
+    if appointment.status != "Unverified":
+        frappe.throw(
+            _("This appointment is no longer awaiting payment."),
+            frappe.ValidationError,
+        )
+
+    if appointment.payment_status == "Paid":
+        frappe.throw(
+            _("Payment has already been completed."),
+            frappe.ValidationError,
+        )
+
+    price_inr = frappe.utils.flt(appointment.consultation_fee)
+
+    if price_inr <= 0:
+        frappe.throw(
+            _("No payment is required for this appointment."),
+            frappe.ValidationError,
+        )
 
     client = get_razorpay_client()
 
+    # Reuse an existing order instead of creating another one.
+    if appointment.razorpay_order_id:
+        return {
+            "success": True,
+            "order_id": appointment.razorpay_order_id,
+            "key_id": frappe.conf.get("razorpay_key_id"),
+        }
+
     order_data = {
-        "receipt": f"RCPT_{int(time.time())}",
-        "amount": int(price_inr * 100),  # amount in paise
+        "receipt": f"APPT_{appointment.name}",
+        "amount": int(round(price_inr * 100)),
         "currency": "INR",
         "payment_capture": 1,
-        "notes": {"appointment_id": patient_appointment.name, "patient_id": member_id},
+        "notes": {
+            "appointment_id": appointment.name,
+            "patient_id": appointment.patient,
+        },
     }
 
     order = client.order.create(data=order_data)
+    order_id = order.get("id")
 
-    return {"success": True, "order_id": order.get("id"), "key_id": frappe.conf.get("razorpay_key_id")}
+    if not order_id:
+        frappe.throw(
+            _("Razorpay did not return a valid order ID."),
+            frappe.ValidationError,
+        )
+
+    frappe.db.set_value(
+        "Patient Appointment",
+        appointment.name,
+        {
+            "razorpay_order_id": order_id,
+            "payment_order_created_at": frappe.utils.now_datetime(),
+        },
+        update_modified=False,
+    )
+
+    return {
+        "success": True,
+        "order_id": order_id,
+        "key_id": frappe.conf.get("razorpay_key_id"),
+    }
 
 
 @frappe.whitelist(allow_guest=True)
