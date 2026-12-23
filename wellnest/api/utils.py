@@ -68,6 +68,14 @@ def sweep_unverified_appointments(older_than_minutes: int = 30) -> dict:
                 )
                 continue
 
+            appointment_doc = frappe.get_doc(
+                "Patient Appointment",
+                appointment_name,
+            )
+
+            # Release coupon usage before deleting an abandoned appointment.
+            appointment_doc.release_coupon_redemption()
+
             frappe.delete_doc(
                 "Patient Appointment",
                 appointment_name,

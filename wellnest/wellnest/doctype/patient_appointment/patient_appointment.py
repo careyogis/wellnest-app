@@ -5,6 +5,9 @@ import hashlib
 
 import frappe
 from frappe.model.document import Document
+from wellnest.services.consultation_pricing import (
+    release_teleconsultation_coupon,
+)
 from frappe.utils import get_datetime, now_datetime, getdate, add_days
 from wellnest.api.teleconsult import get_agora_token
 from wellnest.api.notifications import notify_doctor_of_new_booking
@@ -19,6 +22,24 @@ from wellnest.api.doctor_notifications import create_doctor_notification
 class PatientAppointment(Document):
     def validate(self):
         self.handle_payout_accrual()
+        self.set_marketing_expense_amount()
+
+    def set_marketing_expense_amount(self):
+        """
+        Record the promotional value of a completed first-free
+        online consultation for marketing expense reporting.
+        This does not create an accounting ledger entry.
+        """
+        if (
+            self.status == "Completed"
+            and self.consultation_type == "Online"
+            and frappe.utils.cint(self.is_first_free_consultation)
+        ):
+            self.marketing_expense_amount = frappe.utils.flt(
+                self.original_consultation_fee or 0
+            )
+        else:
+            self.marketing_expense_amount = 0
 
     def after_insert(self):
         if self.status == "Scheduled":
@@ -87,6 +108,35 @@ class PatientAppointment(Document):
                 update_modified=False,
             )
 
+
+    def release_coupon_redemption(self):
+        """
+        Release the coupon usage when an appointment is cancelled
+        or the patient reports that the doctor did not attend.
+
+        The redemption status prevents the same appointment from
+        decrementing coupon usage more than once.
+        """
+        if not self.applied_coupon_code:
+            return
+
+        if self.coupon_redemption_status != "Redeemed":
+            return
+
+        release_teleconsultation_coupon(
+            self.applied_coupon_code
+        )
+
+        frappe.db.set_value(
+            "Patient Appointment",
+            self.name,
+            "coupon_redemption_status",
+            "Released",
+            update_modified=False,
+        )
+
+        self.coupon_redemption_status = "Released"
+
     def handle_payout_accrual(self):
         """
         Accrue practitioner payout for completed online appointments.
@@ -122,6 +172,13 @@ class PatientAppointment(Document):
 
         if previous_doc and previous_doc.status != self.status:
             self.sync_first_free_consultation_entitlement()
+
+            if self.status in (
+                "Cancelled",
+                "Cancelled by Doctor",
+                "No Show",
+            ):
+                self.release_coupon_redemption()
 
         if not (
             (self.has_value_changed("status") or self.has_value_changed("scheduled_time"))
@@ -371,6 +428,14 @@ def end_consultation(appointment):
 
     appointment.db_set("status", "Completed")
     appointment.status = "Completed"
+
+    appointment.set_marketing_expense_amount()
+    appointment.db_set(
+        "marketing_expense_amount",
+        appointment.marketing_expense_amount,
+        update_modified=False,
+    )
+
     appointment.sync_first_free_consultation_entitlement()
 
     completed_at = now_datetime()

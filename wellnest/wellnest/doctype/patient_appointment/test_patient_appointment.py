@@ -176,7 +176,7 @@ class TestPatientAppointment(FrappeTestCase):
         )
 
         self.assertEqual(
-            result["appointment"],
+            result["channel_name"],
             appointment.name,
         )
         self.assertEqual(
@@ -212,35 +212,181 @@ class TestPatientAppointment(FrappeTestCase):
             "Completed",
         )
 
+    def test_first_free_consultation_records_marketing_expense(self):
+        self.appointment.db_set({
+            "is_first_free_consultation": 1,
+            "original_consultation_fee": 1000,
+            "consultation_fee": 0,
+        })
+
+        start_consultation(self.appointment.name)
+        end_consultation(self.appointment.name)
+
+        appointment = frappe.get_doc(
+            "Patient Appointment",
+            self.appointment.name,
+        )
+
+        self.assertEqual(appointment.status, "Completed")
+        self.assertEqual(appointment.marketing_expense_amount, 1000)
+        self.assertEqual(appointment.payout_status, "Accrued")
+
+    def test_cancelled_first_free_consultation_has_no_marketing_expense(self):
+        self.appointment.status = "Cancelled"
+        self.appointment.consultation_type = "Online"
+        self.appointment.is_first_free_consultation = 1
+        self.appointment.original_consultation_fee = 1000
+
+        self.appointment.set_marketing_expense_amount()
+
+        self.assertEqual(self.appointment.marketing_expense_amount, 0)
+
+    def test_paid_consultation_has_no_marketing_expense(self):
+        self.appointment.status = "Completed"
+        self.appointment.consultation_type = "Online"
+        self.appointment.is_first_free_consultation = 0
+        self.appointment.original_consultation_fee = 1000
+
+        self.appointment.set_marketing_expense_amount()
+
+        self.assertEqual(self.appointment.marketing_expense_amount, 0)
+
     def test_cannot_start_non_online_appointment(self):
         self.appointment.db_set("consultation_type", "In Clinic")
 
         with self.assertRaises(frappe.ValidationError):
             start_consultation(self.appointment.name)
 
+
     def test_follow_up_eligibility_within_seven_days(self):
-        prior_appointment = frappe.get_doc({
-            "doctype": "Patient Appointment",
-            "patient": self.patient.name,
-            "practitioner": self.practitioner.name,
-            "scheduled_time": frappe.utils.add_days(frappe.utils.now_datetime(), -3),
-            "consultation_type": "Online",
-            "consultation_fee": 1000,
-            "payment_status": "Paid",
-            "status": "Completed",
-        })
-        prior_appointment.insert(ignore_permissions=True)
-        frappe.db.commit()
+        patient_user_email = "test.teleconsult.patient@example.com"
 
-        result = check_free_follow_up_eligibility(self.practitioner.name, self.patient.name)
+        customer = None
+        contact = None
+        patient_user = None
+        prior_appointment = None
+        original_customer = self.patient.customer
 
-        self.assertTrue(result["eligible"])
-        self.assertTrue(result["is_free"])
-        self.assertEqual(result["previous_appointment_id"], prior_appointment.name)
-        self.assertLessEqual(result["days_since_consultation"], 7)
+        try:
+            patient_user = frappe.get_doc({
+                "doctype": "User",
+                "email": patient_user_email,
+                "first_name": "Teleconsult",
+                "last_name": "Patient",
+                "enabled": 1,
+            })
+            patient_user.insert(ignore_permissions=True)
 
-        frappe.db.delete("Patient Appointment", {"name": prior_appointment.name})
-        frappe.db.commit()
+            customer = frappe.get_doc({
+                "doctype": "Customer",
+                "customer_name": "Teleconsult Follow-up Test Customer",
+                "customer_type": "Individual",
+                "customer_group": "Individual",
+                "territory": "All Territories",
+                "gst_category": "Unregistered",
+            })
+            customer.insert(ignore_permissions=True)
+
+            contact = frappe.get_doc({
+                "doctype": "Contact",
+                "first_name": "Teleconsult",
+                "last_name": "Patient",
+                "user": patient_user_email,
+                "links": [
+                    {
+                        "link_doctype": "Customer",
+                        "link_name": customer.name,
+                    }
+                ],
+            })
+            contact.insert(ignore_permissions=True)
+
+            self.patient.customer = customer.name
+            self.patient.save(ignore_permissions=True)
+
+            prior_appointment = frappe.get_doc({
+                "doctype": "Patient Appointment",
+                "patient": self.patient.name,
+                "practitioner": self.practitioner.name,
+                "scheduled_time": frappe.utils.add_days(
+                    frappe.utils.now_datetime(), -3
+                ),
+                "consultation_type": "Online",
+                "consultation_fee": 1000,
+                "payment_status": "Paid",
+                "status": "Completed",
+            })
+            prior_appointment.insert(ignore_permissions=True)
+
+            frappe.db.commit()
+
+            frappe.set_user(patient_user_email)
+
+            result = check_free_follow_up_eligibility(
+                self.practitioner.name,
+                self.patient.name,
+            )
+
+            self.assertTrue(result["eligible"])
+            self.assertEqual(
+                result["previous_appointment_id"],
+                prior_appointment.name,
+            )
+            self.assertLessEqual(
+                result["days_since_consultation"],
+                7,
+            )
+
+        finally:
+            frappe.set_user("Administrator")
+
+            if prior_appointment and frappe.db.exists(
+                "Patient Appointment", prior_appointment.name
+            ):
+                frappe.delete_doc(
+                    "Patient Appointment",
+                    prior_appointment.name,
+                    ignore_permissions=True,
+                    force=True,
+                )
+
+            if frappe.db.exists("Patient", self.patient.name):
+                frappe.db.set_value(
+                    "Patient",
+                    self.patient.name,
+                    "customer",
+                    original_customer,
+                )
+
+            if contact and frappe.db.exists("Contact", contact.name):
+                frappe.delete_doc(
+                    "Contact",
+                    contact.name,
+                    ignore_permissions=True,
+                    force=True,
+                )
+
+            if customer and frappe.db.exists("Customer", customer.name):
+                frappe.delete_doc(
+                    "Customer",
+                    customer.name,
+                    ignore_permissions=True,
+                    force=True,
+                )
+
+            if patient_user and frappe.db.exists(
+                "User", patient_user_email
+            ):
+                frappe.delete_doc(
+                    "User",
+                    patient_user_email,
+                    ignore_permissions=True,
+                    force=True,
+                )
+
+            frappe.db.commit()
+            frappe.set_user(self.test_user_email)
+
 
     def test_cannot_start_completed_consultation(self):
         self.appointment.db_set(

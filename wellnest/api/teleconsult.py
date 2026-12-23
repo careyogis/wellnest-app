@@ -5,11 +5,18 @@ from agora_token_builder import RtcTokenBuilder
 from wellnest.api.logger import log_call_event
 from frappe import _
 from frappe.utils import now_datetime
+from wellnest.services.consultation_pricing import (
+    calculate_consultation_prices,
+    get_active_teleconsultation_discount_pct,
+    validate_teleconsultation_coupon,
+    redeem_teleconsultation_coupon,
+)
 
 
 @frappe.whitelist()
 def check_free_follow_up_eligibility(practitioner, patient):
     """Return whether the patient qualifies for a free follow-up with the same doctor."""
+    _validate_patient_access(patient)
     return _is_free_follow_up_eligible(practitioner, patient)
 
 def _get_first_free_consultation_offer_end_date():
@@ -53,25 +60,8 @@ def check_first_free_consultation_eligibility(patient):
 
     Eligibility is independent of practitioner and specialty.
     """
-    if not frappe.session.user or frappe.session.user == "Guest":
-        frappe.throw(
-            "Please log in to check consultation eligibility.",
-            frappe.PermissionError,
-        )
-
-    if not frappe.db.exists("Patient", patient):
-        frappe.throw(
-            "Patient record not found.",
-            frappe.DoesNotExistError,
-        )
-
+    _validate_patient_access(patient)
     patient_doc = frappe.get_doc("Patient", patient)
-
-    if not frappe.has_permission("Patient", "read", patient_doc):
-        frappe.throw(
-            "You are not authorized to access this patient's information.",
-            frappe.PermissionError,
-        )
 
     status = (
         patient_doc.first_free_consultation_status
@@ -115,7 +105,6 @@ def get_agora_token(channel_name, uid=1001, role="publisher"):
     return {"rtcToken": token, "appId": app_id}
 
 
-
 @frappe.whitelist()
 def book_appointment(
     practitioner,
@@ -126,14 +115,18 @@ def book_appointment(
     main_complaints="Not provided",
     is_follow_up=False,
     follow_up_of=None,
+    coupon_code=None,
 ):
     """
     Create a Patient Appointment.
 
+    Online consultation pricing is calculated on the server using the
+    same pricing service as the practitioner search API.
+
     Booking priority:
-    1. Existing free follow-up eligibility is handled by its existing rules.
-    2. Otherwise, an eligible patient receives their first consultation free.
-    3. All other bookings follow the existing paid booking flow.
+    1. Existing free follow-up eligibility.
+    2. First-free consultation entitlement.
+    3. Normal consultation booking.
 
     First-free entitlement is reserved atomically against the Patient record.
     """
@@ -141,17 +134,39 @@ def book_appointment(
     follow_up_flag = frappe.utils.cint(is_follow_up)
     follow_up_reference = follow_up_of or None
 
-    if not frappe.db.exists("Patient", patient):
-        frappe.throw(
-            "Patient record not found.",
-            frappe.ValidationError,
-        )
+    _validate_patient_access(patient)
 
     if not frappe.db.exists("Practitioner", practitioner):
         frappe.throw(
             "Practitioner not found.",
             frappe.ValidationError,
         )
+
+    practitioner_doc = frappe.get_doc("Practitioner", practitioner)
+
+    # Calculate the authoritative consultation price on the server.
+    coupon_code = (coupon_code or "").strip()
+    applied_coupon_name = None
+
+    if consultation_type == "Online":
+        discount_pct = get_active_teleconsultation_discount_pct()
+
+        pricing = calculate_consultation_prices(
+            practitioner_doc.online_charge,
+            discount_pct,
+        )
+
+        original_consultation_fee = pricing["original_price"]
+        consultation_fee = pricing["discounted_price"]
+
+    else:
+        original_consultation_fee = frappe.utils.flt(consultation_fee)
+
+        if coupon_code:
+            frappe.throw(
+                "Coupon codes are only applicable to Online consultations.",
+                frappe.ValidationError,
+            )
 
     first_free_flag = False
 
@@ -178,6 +193,12 @@ def book_appointment(
             frappe.throw(
                 "A prior paid consultation is required "
                 "to book a free follow-up.",
+                frappe.ValidationError,
+            )
+
+        if coupon_code:
+            frappe.throw(
+                "A coupon code cannot be applied to a free follow-up.",
                 frappe.ValidationError,
             )
 
@@ -216,35 +237,64 @@ def book_appointment(
             first_free_flag = True
             consultation_fee = 0
 
+    if coupon_code:
+        if first_free_flag:
+            frappe.throw(
+                "Your first consultation is already eligible for the free offer. "
+                "A coupon cannot be applied to this booking.",
+                frappe.ValidationError,
+            )
+
+        coupon_details = validate_teleconsultation_coupon(
+            coupon_code
+        )
+
+        coupon_pricing = calculate_consultation_prices(
+            practitioner_doc.online_charge,
+            coupon_details["discount_pct"],
+        )
+
+        original_consultation_fee = coupon_pricing["original_price"]
+        consultation_fee = coupon_pricing["discounted_price"]
+        applied_coupon_name = coupon_details["coupon_name"]
+
     appointment_values = {
-    "doctype": "Patient Appointment",
-    "practitioner": practitioner,
-    "patient": patient,
-    "scheduled_time": scheduled_time,
-    "consultation_type": consultation_type,
-    "consultation_fee": consultation_fee,
-    "main_complaints": main_complaints,
-    "status": (
-        "Scheduled"
-        if follow_up_flag or first_free_flag
-        else "Unverified"
-    ),
-    "is_follow_up": 1 if follow_up_flag else 0,
-    "follow_up_of": follow_up_reference,
-    "is_first_free_consultation": (
-        1 if first_free_flag else 0
-    ),
-}
+        "doctype": "Patient Appointment",
+        "practitioner": practitioner,
+        "patient": patient,
+        "scheduled_time": scheduled_time,
+        "consultation_type": consultation_type,
+        "consultation_fee": consultation_fee,
+        "original_consultation_fee": original_consultation_fee,
+        "applied_coupon_code": applied_coupon_name,
+        "coupon_redemption_status": (
+            "Redeemed" if applied_coupon_name else None
+        ),
+        "main_complaints": main_complaints,
+        "status": (
+            "Scheduled"
+            if follow_up_flag or first_free_flag
+            else "Unverified"
+        ),
+        "is_follow_up": 1 if follow_up_flag else 0,
+        "follow_up_of": follow_up_reference,
+        "is_first_free_consultation": (
+            1 if first_free_flag else 0
+        ),
+    }
 
     if first_free_flag:
-       appointment_values["payment_status"] = "Unpaid"
+        appointment_values["payment_status"] = "Unpaid"
 
     appointment = frappe.get_doc(appointment_values)
-
     appointment.insert(ignore_permissions=True)
 
-    if first_free_flag:
+    # Increment coupon usage only after the appointment is inserted.
+    # The coupon row remains locked from validation until this update.
+    if applied_coupon_name:
+        redeem_teleconsultation_coupon(applied_coupon_name)
 
+    if first_free_flag:
         frappe.db.set_value(
             "Patient",
             patient,
@@ -260,6 +310,7 @@ def book_appointment(
         "is_first_free_consultation": first_free_flag,
         "is_follow_up": bool(follow_up_flag),
         "consultation_fee": consultation_fee,
+        "original_consultation_fee": original_consultation_fee,
         "payment_required": (
             not first_free_flag
             and not follow_up_flag
@@ -268,13 +319,15 @@ def book_appointment(
     }
 
 
-
 @frappe.whitelist()
 def report_doctor_noshow(appointment_id):
     """
     Updates the status of a Patient Appointment to 'No Show' and creates a support ticket for investigating.
     """
     appointment = frappe.get_doc("Patient Appointment", appointment_id)
+
+    # Verify that the appointment belongs to the logged-in customer.
+    _validate_patient_access(appointment.patient)
 
     if appointment.status != "Scheduled":
         frappe.log_error(
@@ -294,8 +347,6 @@ def report_doctor_noshow(appointment_id):
     appointment.status = "No Show"
     appointment.save(ignore_permissions=True)
 
-    # Restore first-free entitlement when the customer reports
-    # that the doctor did not attend the appointment.
     if frappe.utils.cint(appointment.is_first_free_consultation):
         reserved_appointment = frappe.db.get_value(
             "Patient",
@@ -358,16 +409,9 @@ def cancel_appointment(appointment_id: str, cancel_reason: str, patient: str = N
 
     doc = frappe.get_doc("Patient Appointment", appointment_id)
 
-    # Security: the caller must own the appointment (be the linked patient's user).
-    if not patient:
-        patient = frappe.get_value("Patient", doc.patient, "customer")
-
-    if (
-        patient
-        and patient != frappe.session.user
-        and not frappe.has_permission("Patient Appointment", "write", doc)
-    ):
-        frappe.throw(_("You are not authorised to cancel this appointment."), frappe.PermissionError)
+    # Verify that the appointment belongs to the logged-in customer's
+    # primary patient or one of their linked family members.
+    _validate_patient_access(doc.patient)
 
     if doc.status == "Cancelled":
         frappe.throw(_("This appointment is already cancelled."), frappe.ValidationError)
@@ -407,6 +451,9 @@ def reschedule_appointment(
 
     doc = frappe.get_doc("Patient Appointment", target_id)
 
+    # Verify that the appointment belongs to the logged-in customer.
+    _validate_patient_access(doc.patient)
+
     # check if this appointment is already completed 
     if doc.status == "Completed":
         frappe.throw(_("This appointment is already completed. Can't reschedule."), frappe.ValidationError)
@@ -430,6 +477,106 @@ def reschedule_appointment(
         "new_appointment": doc.name
     }
 
+
+def _get_current_customer():
+    """Resolve the Customer linked to the authenticated user."""
+
+    user = frappe.session.user
+
+    if not user or user == "Guest":
+        frappe.throw(
+            "Please log in to continue.",
+            frappe.AuthenticationError,
+        )
+
+    contact_name = frappe.db.get_value(
+        "Contact",
+        {"user": user},
+        "name",
+    )
+
+    if not contact_name:
+        contact_name = frappe.db.get_value(
+            "Contact Email",
+            {"email_id": user},
+            "parent",
+        )
+
+    if not contact_name:
+        frappe.throw(
+            "Customer contact not found for the logged-in user.",
+            frappe.PermissionError,
+        )
+
+    customer_names = frappe.get_all(
+        "Dynamic Link",
+        filters={
+            "link_doctype": "Customer",
+            "parenttype": "Contact",
+            "parent": contact_name,
+        },
+        fields=["link_name"],
+        limit_page_length=2,
+    )
+
+    customer_names = list({
+        row.link_name for row in customer_names if row.link_name
+    })
+
+    if len(customer_names) != 1:
+        frappe.throw(
+            "A unique Customer could not be identified for this account.",
+            frappe.PermissionError,
+        )
+
+    return customer_names[0]
+
+
+def _validate_patient_access(patient):
+    """
+    Verify that the requested Patient is the authenticated customer's
+    primary Patient or a linked family member.
+    """
+
+    if not patient:
+        frappe.throw(
+            "Patient is required.",
+            frappe.ValidationError,
+        )
+
+    customer = _get_current_customer()
+
+    primary_patients = frappe.get_all(
+        "Patient",
+        filters={"customer": customer},
+        fields=["name"],
+        limit_page_length=2,
+    )
+
+    if len(primary_patients) != 1:
+        frappe.throw(
+            "A unique primary patient profile could not be found.",
+            frappe.PermissionError,
+        )
+
+    primary_patient = frappe.get_doc(
+        "Patient",
+        primary_patients[0].name,
+    )
+
+    authorized_patient_ids = {primary_patient.name}
+
+    for member in primary_patient.get("family_members", []):
+        if member.relative_patient:
+            authorized_patient_ids.add(member.relative_patient)
+
+    if patient not in authorized_patient_ids:
+        frappe.throw(
+            "You are not authorized to access this patient's information.",
+            frappe.PermissionError,
+        )
+
+    return patient
 
 def _is_free_follow_up_eligible(practitioner, patient):
     """Return whether the patient is eligible for a free follow-up with the same doctor.

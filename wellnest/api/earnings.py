@@ -29,7 +29,10 @@ def get_doctor_earnings_summary():
 			practitioner = %(practitioner)s
 			AND status = 'Completed'
 			AND consultation_type = 'Online'
-			AND payment_status = 'Paid'
+			AND (
+                payment_status = 'Paid'
+                OR is_first_free_consultation = 1
+            )
 			AND (payout_status = 'Accrued' OR payout_status IS NULL OR payout_status = '')
 			AND (practitioner_payout IS NULL OR practitioner_payout = '')
 		ORDER BY scheduled_time DESC
@@ -227,7 +230,10 @@ def get_doctor_unbilled_consultations():
 			pa.practitioner = %(practitioner)s
 			AND pa.status = 'Completed'
 			AND pa.consultation_type = 'Online'
-			AND pa.payment_status = 'Paid'
+			AND (
+                pa.payment_status = 'Paid'
+                R pa.is_first_free_consultation = 1
+            )
 			AND (pa.payout_status = 'Accrued' OR pa.payout_status IS NULL OR pa.payout_status = '')
 			AND (pa.practitioner_payout IS NULL OR pa.practitioner_payout = '')
 		ORDER BY pa.scheduled_time DESC
