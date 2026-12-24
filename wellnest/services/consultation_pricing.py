@@ -10,12 +10,12 @@ FIRST_FREE_CONSULTATION_COUPON_NAME = "First Free Consultation"
 
 def get_first_free_consultation_offer():
     """
-    Return the active internal first-free offer configured through Coupon Code
-    and its linked Pricing Rule.
+    Return the active first-free offer configured through ERPNext
+    Coupon Code and its linked Pricing Rule.
 
-    This is an internal offer lookup. It does not redeem the Coupon Code or
-    change its global usage counter. One-time eligibility is maintained on
-    each Patient record.
+    The offer is available only while its global usage limit has
+    not been reached. Patient-level one-time eligibility is checked
+    separately during booking.
     """
     if not frappe.db.exists(
         "Coupon Code",
@@ -31,6 +31,17 @@ def get_first_free_consultation_offer():
     if coupon.coupon_type != "Promotional" or not coupon.pricing_rule:
         return None
 
+    # Require a configured customer-facing coupon code.
+    if not coupon.coupon_code:
+        return None
+
+    # Check the global redemption limit.
+    maximum_use = frappe.utils.cint(coupon.maximum_use)
+    used = frappe.utils.cint(coupon.used)
+
+    if maximum_use > 0 and used >= maximum_use:
+        return None
+
     today = frappe.utils.getdate(nowdate())
     end_dates = []
 
@@ -39,8 +50,10 @@ def get_first_free_consultation_offer():
 
     if coupon.valid_upto:
         coupon_end_date = frappe.utils.getdate(coupon.valid_upto)
+
         if coupon_end_date < today:
             return None
+
         end_dates.append(coupon_end_date)
 
     if not frappe.db.exists("Pricing Rule", coupon.pricing_rule):
@@ -65,8 +78,10 @@ def get_first_free_consultation_offer():
 
     if rule.valid_upto:
         rule_end_date = frappe.utils.getdate(rule.valid_upto)
+
         if rule_end_date < today:
             return None
+
         end_dates.append(rule_end_date)
 
     item_exists = frappe.db.exists(
@@ -89,7 +104,6 @@ def get_first_free_consultation_offer():
             str(effective_end_date) if effective_end_date else None
         ),
     }
-
 
 def get_active_teleconsultation_discount_pct():
     """
@@ -125,13 +139,15 @@ def get_active_teleconsultation_discount_pct():
     return flt(active_discount_rule[0].discount_percentage)
 
 
-def validate_teleconsultation_coupon(coupon_code):
+def validate_teleconsultation_coupon(coupon_code, allow_first_free=False):
     """
     Validate a Coupon Code and its linked Pricing Rule for Teleconsultation.
 
-    Returns the Coupon Code document name and applicable discount percentage.
-    The Coupon Code row is locked so concurrent redemptions cannot exceed
-    its configured maximum usage.
+    The designated First Free Consultation coupon is reserved for the
+    first-free booking flow and cannot be redeemed as a normal coupon.
+
+    The Coupon Code row is locked to prevent concurrent redemptions
+    from exceeding its configured maximum usage.
     """
     coupon_code = (coupon_code or "").strip()
 
@@ -159,6 +175,25 @@ def validate_teleconsultation_coupon(coupon_code):
         )
 
     coupon = frappe.get_doc("Coupon Code", coupon_rows[0].name)
+
+    if (
+        allow_first_free
+        and coupon.name != FIRST_FREE_CONSULTATION_COUPON_NAME
+    ):
+        frappe.throw(
+            "Invalid First Free Consultation coupon.",
+            frappe.ValidationError,
+        )
+
+# Do not allow the first-free coupon through the normal coupon path.
+    if (
+        coupon.name == FIRST_FREE_CONSULTATION_COUPON_NAME
+        and not allow_first_free
+    ):
+        frappe.throw(
+            "This coupon is reserved for the First Free Consultation offer.",
+            frappe.ValidationError,
+        )
 
     if coupon.coupon_type != "Promotional":
         frappe.throw(

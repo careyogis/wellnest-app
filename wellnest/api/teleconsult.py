@@ -6,6 +6,7 @@ from wellnest.api.logger import log_call_event
 from frappe import _
 from frappe.utils import now_datetime
 from wellnest.services.consultation_pricing import (
+    FIRST_FREE_CONSULTATION_COUPON_NAME,
     calculate_consultation_prices,
     get_active_teleconsultation_discount_pct,
     get_first_free_consultation_offer,
@@ -32,9 +33,11 @@ def check_first_free_consultation_eligibility(patient):
     """
     Check whether a patient can use their first free consultation.
 
-    Eligibility is independent of practitioner and specialty.
+    Eligibility is maintained independently for each Patient record.
+    Global offer availability is controlled by the configured Coupon Code.
     """
     _validate_patient_access(patient)
+
     patient_doc = frappe.get_doc("Patient", patient)
 
     status = (
@@ -43,8 +46,8 @@ def check_first_free_consultation_eligibility(patient):
     )
 
     offer = get_first_free_consultation_offer()
+
     offer_active = bool(offer)
-    end_date = offer.get("offer_end_date") if offer else None
 
     eligible = (
         status == "Available"
@@ -55,7 +58,15 @@ def check_first_free_consultation_eligibility(patient):
         "eligible": eligible,
         "status": status,
         "offer_active": offer_active,
-        "offer_end_date": end_date,
+        "offer_end_date": (
+            offer.get("offer_end_date") if offer else None
+        ),
+        "coupon_name": (
+            offer.get("coupon_name") if offer else None
+        ),
+        "discount_pct": (
+            offer.get("discount_pct") if offer else 0
+        ),
         "appointment": patient_doc.first_free_consultation_appointment,
     }
 
@@ -91,23 +102,20 @@ def book_appointment(
     is_follow_up=False,
     follow_up_of=None,
     coupon_code=None,
+    is_first_free_consultation=False,
 ):
     """
     Create a Patient Appointment.
 
-    Online consultation pricing is calculated on the server using the
-    same pricing service as the practitioner search API.
-
-    Booking priority:
-    1. Existing free follow-up eligibility.
-    2. First-free consultation entitlement.
-    3. Normal consultation booking.
-
-    First-free entitlement is reserved atomically against the Patient record.
+    First-free consultation is redeemed only when explicitly selected.
+    Its Coupon Code usage and Patient entitlement are updated atomically
+    within the booking transaction.
     """
 
     follow_up_flag = frappe.utils.cint(is_follow_up)
+    first_free_requested = frappe.utils.cint(is_first_free_consultation)
     follow_up_reference = follow_up_of or None
+    coupon_code = (coupon_code or "").strip()
 
     _validate_patient_access(patient)
 
@@ -119,9 +127,8 @@ def book_appointment(
 
     practitioner_doc = frappe.get_doc("Practitioner", practitioner)
 
-    # Calculate the authoritative consultation price on the server.
-    coupon_code = (coupon_code or "").strip()
     applied_coupon_name = None
+    first_free_flag = False
 
     if consultation_type == "Online":
         discount_pct = get_active_teleconsultation_discount_pct()
@@ -137,15 +144,20 @@ def book_appointment(
     else:
         original_consultation_fee = frappe.utils.flt(consultation_fee)
 
-        if coupon_code:
+        if coupon_code or first_free_requested:
             frappe.throw(
-                "Coupon codes are only applicable to Online consultations.",
+                "Coupons and the first-free offer are only applicable "
+                "to Online consultations.",
                 frappe.ValidationError,
             )
 
-    first_free_flag = False
-
     if follow_up_flag:
+
+        if first_free_requested:
+            frappe.throw(
+                "The first-free offer cannot be combined with a free follow-up.",
+                frappe.ValidationError,
+            )
 
         eligibility = _is_free_follow_up_eligible(
             practitioner,
@@ -179,11 +191,23 @@ def book_appointment(
 
         consultation_fee = 0
 
-    elif (
-        consultation_type == "Online"
-        and _is_first_free_consultation_offer_active()
-    ):
+    # Explicit first-free offer redemption.
+    elif first_free_requested:
 
+        if consultation_type != "Online":
+            frappe.throw(
+                "The first-free offer is only available for Online consultations.",
+                frappe.ValidationError,
+            )
+
+        if coupon_code:
+            frappe.throw(
+                "The first-free offer is applied automatically. "
+                "Do not provide another coupon code.",
+                frappe.ValidationError,
+            )
+
+        # Lock the Patient row to prevent simultaneous first-free bookings.
         patient_rows = frappe.db.sql(
             """
             SELECT
@@ -208,21 +232,71 @@ def book_appointment(
             or "Available"
         )
 
-        if current_status == "Available":
-            first_free_flag = True
-            consultation_fee = 0
-
-    if coupon_code:
-        if first_free_flag:
+        if current_status != "Available":
             frappe.throw(
-                "Your first consultation is already eligible for the free offer. "
-                "A coupon cannot be applied to this booking.",
+                "Your first-free consultation has already been "
+                "reserved or used.",
                 frappe.ValidationError,
             )
+
+        # Ensure the configured offer is active.
+        offer = get_first_free_consultation_offer()
+
+        if not offer:
+            frappe.throw(
+                "The First Free Consultation offer is currently unavailable.",
+                frappe.ValidationError,
+            )
+
+        configured_coupon_code = frappe.db.get_value(
+            "Coupon Code",
+            FIRST_FREE_CONSULTATION_COUPON_NAME,
+            "coupon_code",
+        )
+
+        if not configured_coupon_code:
+            frappe.throw(
+                "The First Free Consultation coupon is not configured correctly.",
+                frappe.ValidationError,
+            )
+
+        # Validate and lock the actual Coupon Code row.
+        coupon_details = validate_teleconsultation_coupon(
+            configured_coupon_code,
+            allow_first_free=True,
+        )
+
+        if (
+            coupon_details["coupon_name"]
+            != FIRST_FREE_CONSULTATION_COUPON_NAME
+            or frappe.utils.flt(coupon_details["discount_pct"]) != 100
+        ):
+            frappe.throw(
+                "The First Free Consultation coupon configuration is invalid.",
+                frappe.ValidationError,
+            )
+
+        applied_coupon_name = coupon_details["coupon_name"]
+        consultation_fee = 0
+        first_free_flag = True
+
+    # Existing normal coupon redemption.
+    elif coupon_code:
 
         coupon_details = validate_teleconsultation_coupon(
             coupon_code
         )
+
+        # The designated first-free coupon must never be used as
+        # an ordinary discount after the entitlement is consumed.
+        if (
+            coupon_details["coupon_name"]
+            == FIRST_FREE_CONSULTATION_COUPON_NAME
+        ):
+            frappe.throw(
+                "This coupon is reserved for the First Free Consultation offer.",
+                frappe.ValidationError,
+            )
 
         coupon_pricing = calculate_consultation_prices(
             practitioner_doc.online_charge,
@@ -264,11 +338,11 @@ def book_appointment(
     appointment = frappe.get_doc(appointment_values)
     appointment.insert(ignore_permissions=True)
 
-    # Increment coupon usage only after the appointment is inserted.
-    # The coupon row remains locked from validation until this update.
+    # Increment Coupon Code usage after successful appointment insertion.
     if applied_coupon_name:
         redeem_teleconsultation_coupon(applied_coupon_name)
 
+    # Reserve the first-free entitlement against this appointment.
     if first_free_flag:
         frappe.db.set_value(
             "Patient",
@@ -321,25 +395,6 @@ def report_doctor_noshow(appointment_id):
 
     appointment.status = "No Show"
     appointment.save(ignore_permissions=True)
-
-    if frappe.utils.cint(appointment.is_first_free_consultation):
-        reserved_appointment = frappe.db.get_value(
-            "Patient",
-            appointment.patient,
-            "first_free_consultation_appointment",
-        )
-
-        # Restore only if this appointment owns the reservation.
-        if reserved_appointment == appointment.name:
-            frappe.db.set_value(
-                "Patient",
-                appointment.patient,
-                {
-                    "first_free_consultation_status": "Available",
-                    "first_free_consultation_appointment": None,
-                },
-                update_modified=False,
-            )
 
     # Create an Issue for the support team to investigate
     issue = frappe.get_doc(
