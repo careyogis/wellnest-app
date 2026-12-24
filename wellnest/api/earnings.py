@@ -232,7 +232,7 @@ def get_doctor_unbilled_consultations():
 			AND pa.consultation_type = 'Online'
 			AND (
                 pa.payment_status = 'Paid'
-                R pa.is_first_free_consultation = 1
+                OR pa.is_first_free_consultation = 1
             )
 			AND (pa.payout_status = 'Accrued' OR pa.payout_status IS NULL OR pa.payout_status = '')
 			AND (pa.practitioner_payout IS NULL OR pa.practitioner_payout = '')
