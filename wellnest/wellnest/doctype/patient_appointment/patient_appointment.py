@@ -71,7 +71,8 @@ class PatientAppointment(Document):
     def sync_first_free_consultation_entitlement(self):
         """
         Update the patient's first-free consultation entitlement
-        when the associated appointment is completed or cancelled.
+        when the associated appointment is completed, cancelled,
+        or marked as No Show.
         """
         if not frappe.utils.cint(self.is_first_free_consultation):
             return
@@ -85,6 +86,7 @@ class PatientAppointment(Document):
             "first_free_consultation_appointment",
         )
 
+        # Only update the entitlement reserved by this appointment.
         if patient_appointment != self.name:
             return
 
@@ -97,7 +99,11 @@ class PatientAppointment(Document):
                 update_modified=False,
             )
 
-        elif self.status in ("Cancelled", "Cancelled by Doctor"):
+        elif self.status in (
+            "Cancelled",
+            "Cancelled by Doctor",
+            "No Show",
+        ):
             frappe.db.set_value(
                 "Patient",
                 self.patient,
