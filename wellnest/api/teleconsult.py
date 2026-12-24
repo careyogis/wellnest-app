@@ -8,6 +8,7 @@ from frappe.utils import now_datetime
 from wellnest.services.consultation_pricing import (
     calculate_consultation_prices,
     get_active_teleconsultation_discount_pct,
+    get_first_free_consultation_offer,
     validate_teleconsultation_coupon,
     redeem_teleconsultation_coupon,
 )
@@ -19,38 +20,11 @@ def check_free_follow_up_eligibility(practitioner, patient):
     _validate_patient_access(patient)
     return _is_free_follow_up_eligible(practitioner, patient)
 
-def _get_first_free_consultation_offer_end_date():
-    """
-    Return the configured last booking date for the first-free consultation offer.
-
-    The default offer end date is 31 January 2027.
-    It can be overridden through site_config.json.
-    """
-    configured_date = frappe.conf.get(
-        "first_free_consultation_offer_end_date",
-        "2027-01-31",
-    )
-
-    try:
-        return frappe.utils.getdate(configured_date)
-    except (TypeError, ValueError):
-        frappe.log_error(
-            title="Invalid First Free Consultation Offer End Date",
-            message=f"Configured value: {configured_date}",
-        )
-        return None
-
-
 def _is_first_free_consultation_offer_active():
     """
-    The offer is available for bookings made on or before the configured end date.
+    Check whether the internally configured first-free offer is active.
     """
-    end_date = _get_first_free_consultation_offer_end_date()
-
-    if not end_date:
-        return False
-
-    return frappe.utils.getdate(frappe.utils.nowdate()) <= end_date
+    return bool(get_first_free_consultation_offer())
 
 
 @frappe.whitelist()
@@ -68,8 +42,9 @@ def check_first_free_consultation_eligibility(patient):
         or "Available"
     )
 
-    end_date = _get_first_free_consultation_offer_end_date()
-    offer_active = _is_first_free_consultation_offer_active()
+    offer = get_first_free_consultation_offer()
+    offer_active = bool(offer)
+    end_date = offer.get("offer_end_date") if offer else None
 
     eligible = (
         status == "Available"
@@ -80,7 +55,7 @@ def check_first_free_consultation_eligibility(patient):
         "eligible": eligible,
         "status": status,
         "offer_active": offer_active,
-        "offer_end_date": str(end_date) if end_date else None,
+        "offer_end_date": end_date,
         "appointment": patient_doc.first_free_consultation_appointment,
     }
 

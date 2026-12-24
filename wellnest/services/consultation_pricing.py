@@ -5,6 +5,92 @@ import frappe
 from frappe.utils import flt, nowdate
 
 
+FIRST_FREE_CONSULTATION_COUPON_NAME = "First Free Consultation"
+
+
+def get_first_free_consultation_offer():
+    """
+    Return the active internal first-free offer configured through Coupon Code
+    and its linked Pricing Rule.
+
+    This is an internal offer lookup. It does not redeem the Coupon Code or
+    change its global usage counter. One-time eligibility is maintained on
+    each Patient record.
+    """
+    if not frappe.db.exists(
+        "Coupon Code",
+        FIRST_FREE_CONSULTATION_COUPON_NAME,
+    ):
+        return None
+
+    coupon = frappe.get_doc(
+        "Coupon Code",
+        FIRST_FREE_CONSULTATION_COUPON_NAME,
+    )
+
+    if coupon.coupon_type != "Promotional" or not coupon.pricing_rule:
+        return None
+
+    today = frappe.utils.getdate(nowdate())
+    end_dates = []
+
+    if coupon.valid_from and frappe.utils.getdate(coupon.valid_from) > today:
+        return None
+
+    if coupon.valid_upto:
+        coupon_end_date = frappe.utils.getdate(coupon.valid_upto)
+        if coupon_end_date < today:
+            return None
+        end_dates.append(coupon_end_date)
+
+    if not frappe.db.exists("Pricing Rule", coupon.pricing_rule):
+        return None
+
+    rule = frappe.get_doc("Pricing Rule", coupon.pricing_rule)
+
+    if (
+        rule.disable
+        or not rule.selling
+        or not rule.coupon_code_based
+        or rule.apply_on != "Item Code"
+        or rule.price_or_product_discount != "Price"
+        or rule.rate_or_discount != "Discount Percentage"
+        or rule.applicable_for
+        or flt(rule.discount_percentage) != 100
+    ):
+        return None
+
+    if rule.valid_from and frappe.utils.getdate(rule.valid_from) > today:
+        return None
+
+    if rule.valid_upto:
+        rule_end_date = frappe.utils.getdate(rule.valid_upto)
+        if rule_end_date < today:
+            return None
+        end_dates.append(rule_end_date)
+
+    item_exists = frappe.db.exists(
+        "Pricing Rule Item Code",
+        {
+            "parent": rule.name,
+            "item_code": "Teleconsultation",
+        },
+    )
+
+    if not item_exists:
+        return None
+
+    effective_end_date = min(end_dates) if end_dates else None
+
+    return {
+        "coupon_name": coupon.name,
+        "discount_pct": 100,
+        "offer_end_date": (
+            str(effective_end_date) if effective_end_date else None
+        ),
+    }
+
+
 def get_active_teleconsultation_discount_pct():
     """
     Return the active Teleconsultation discount percentage.
