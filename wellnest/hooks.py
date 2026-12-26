@@ -246,7 +246,17 @@ fixtures = ["State", "City", "Specialization", "Attendant Service", "Nursing Ser
         {"doctype": "Client Script", "filters": [["module", "in", ["WellNest", "Health"]]]},
         {"doctype": "Print Format", "filters": [["name", "=", "Smart Prescription Print"]]},
         {"doctype": "Letter Head", "filters": [["name", "=", "Teleconsultation Prescription"]]},
-        {"doctype": "Property Setter", "filters": [["name", "=", "Smart Prescription-workflow_state-options"]]}
+        {"doctype": "Property Setter", "filters": [["name", "=", "Smart Prescription-workflow_state-options"]]},
+        {"doctype": "Web Template", "filters": [["name", "in", [
+         "Image and Text",
+         "CareYogi Homepage Hero Slider",
+         "CareYogi Contact Banner",
+         "CareYogi Services Cards Section",
+         "CareYogi Approach Section",
+         "CareYogi Advantages Section",
+         "CareYogi Contact Us Section",
+         "CareYogi Blogs Section"
+        ]]]}
         ]
 
 website_route_rules = [
