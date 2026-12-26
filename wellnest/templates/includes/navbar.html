@@ -1,3 +1,6 @@
+{% if frappe.db.exists("DocType", "Website Announcement") and frappe.db.exists("Web Template", "Announcement Section") %}
+{{ frappe.get_doc("Web Template", "Announcement Section").render({"render_in_navbar": true}) | safe }}
+{% endif %}
 <section class="topbar-one fixed-top">
   <div class="container">
     <div class="topbar-one__left">
@@ -14,6 +17,7 @@
   <!-- /.container -->
 </section>
 <!-- /.topbar-one -->
+{% endif %}
 <nav class="main-nav-one main-nav-one__inner-page stricky">
   <div class="container">
     <div class="inner-container">
