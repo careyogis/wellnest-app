@@ -117,7 +117,7 @@ class PractitionerPayout(Document):
             return
 
         try:
-            from erpnext.accounts.doctype.purchase_invoice.purchase_invoice import make_payment_entry
+            from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 
             company = frappe.db.get_single_value("Global Defaults", "default_company")
             if not company:
@@ -155,7 +155,7 @@ class PractitionerPayout(Document):
             self.db_set("purchase_invoice", pi.name)
 
             # 2. Create Payment Entry against Purchase Invoice
-            pe = make_payment_entry(pi.name)
+            pe = get_payment_entry("Purchase Invoice", pi.name)
             pe.reference_no = self.payment_reference
             pe.reference_date = self.payout_date or nowdate()
             pe.insert(ignore_permissions=True)
