@@ -137,9 +137,11 @@ class PractitionerPayout(Document):
                     "posting_date": self.payout_date or nowdate(),
                     "bill_no": self.name,
                     "bill_date": self.payout_date or nowdate(),
+                    "ignore_pricing_rule": 1,
                     "remarks": f"Teleconsultation Payout batch {self.name} for Dr. {self.practitioner_name} ({self.cycle_start_date} to {self.cycle_end_date})",
                     "items": [
                         {
+                            "item_code": "Teleconsultation",
                             "item_name": "Teleconsultation Services",
                             "description": f"Teleconsultation services ({self.consultation_count} consultations)",
                             "qty": 1,
