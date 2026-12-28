@@ -16,7 +16,8 @@
   "payment_status",
   "razorpay_order_id",
   "razorpay_payment_id",
-  "sales_invoice"
+  "sales_invoice",
+  "purchase_notification"
  ],
  "fields": [
   {
@@ -84,6 +85,13 @@
    "fieldtype": "Link",
    "label": "Sales Invoice",
    "options": "Sales Invoice"
+  },
+  {
+ "fieldname": "purchase_notification",
+ "fieldtype": "Link",
+ "label": "Purchase Notification",
+ "options": "App Notification",
+ "read_only": 1
   }
  ],
  "grid_page_length": 50,

@@ -134,6 +134,8 @@ def verify_family_plan_payment(
     order = _get_order_from_token(token)
 
     if order.payment_status == "Paid":
+        _create_family_plan_purchase_notification(order.name)
+
         return {
             "success": True,
             "message": "Payment already verified.",
@@ -171,6 +173,8 @@ def verify_family_plan_payment(
         order.reload()
 
         if order.payment_status == "Paid":
+            _create_family_plan_purchase_notification(order.name)
+
             return {
                 "success": True,
                 "message": "Payment already verified.",
@@ -181,6 +185,8 @@ def verify_family_plan_payment(
         order.razorpay_payment_id = razorpay_payment_id
         order.save(ignore_permissions=True)
         frappe.db.commit()
+
+        _create_family_plan_purchase_notification(order.name)
 
         return {
             "success": True,
@@ -361,3 +367,56 @@ def _get_order_from_token(token):
         frappe.throw(_("This order is no longer payable."))
 
     return order
+
+
+def _create_family_plan_purchase_notification(order_name):
+    """Create one purchase-success notification for a paid Family Plan order."""
+    try:
+        frappe.db.sql(
+            """
+            SELECT name
+            FROM `tabFamily Plan Order`
+            WHERE name = %s
+            FOR UPDATE
+            """,
+            (order_name,),
+        )
+
+        order = frappe.get_doc("Family Plan Order", order_name)
+
+        if order.payment_status != "Paid":
+            return None
+
+        if order.purchase_notification:
+            return order.purchase_notification
+
+        notification = frappe.get_doc({
+            "doctype": "App Notification",
+            "title": "Family Plan Activated!",
+            "body": (
+                "Congratulations! Your Family Plan purchase was successful. "
+                "Thank you for choosing us. Our team will reach out to you "
+                "shortly with the next steps and further details."
+            ),
+            "target_audience": "Specific Patient",
+            "patient": order.patient,
+            "scheduled_time": frappe.utils.now_datetime(),
+            "send_push_notification": 1,
+        })
+
+        notification.insert(ignore_permissions=True)
+
+        order.db_set(
+            "purchase_notification",
+            notification.name,
+            update_modified=False,
+        )
+
+        return notification.name
+
+    except Exception:
+        frappe.log_error(
+            frappe.get_traceback(),
+            f"Family Plan Purchase Notification Failed: {order_name}",
+        )
+        return None

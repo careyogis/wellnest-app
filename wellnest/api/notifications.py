@@ -56,7 +56,7 @@ def get_app_notifications(patient_id):
     # Fetch Global
     global_notifs = frappe.get_all(
         "App Notification",
-        filters={"target_audience": "Global Broadcast", "scheduled_time": ["<=", now], "push_sent": 0},
+        filters={"target_audience": "Global Broadcast", "scheduled_time": ["<=", now]},
         fields=["name", "title", "body", "action_type", "action_url", "creation"],
         order_by="creation desc",
         limit=20,
@@ -68,8 +68,7 @@ def get_app_notifications(patient_id):
         filters={
             "target_audience": "Specific Patient",
             "patient": patient_id,
-            "scheduled_time": ["<=", now],
-            "push_sent": 0,
+            "scheduled_time": ["<=", now]
         },
         fields=["name", "title", "body", "action_type", "action_url", "creation"],
         order_by="creation desc",
