@@ -60,6 +60,7 @@
   "home_visit_charge",
   "is_active",
   "is_published",
+  "is_family_doctor",
   "route",
   "availability_days_section",
   "availability_days",
@@ -303,6 +304,12 @@
    "fieldname": "is_published",
    "fieldtype": "Check",
    "label": "Is Published?"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_family_doctor",
+   "fieldtype": "Check",
+   "label": "Available as Family Doctor"
   },
   {
    "fieldname": "registration_letter",
