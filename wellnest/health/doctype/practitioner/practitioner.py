@@ -308,6 +308,7 @@ def update_doctor_profile(docname=None, updates=None):
         "abdm_council_code",
         "abdm_specialty_code",
         "route",
+        "is_family_doctor",
         "languages_known",
         "availability_days",
         "education_history",
@@ -695,5 +696,106 @@ def search_doctors(query=None, specialty=None):
         doc["education_history"] = education_map.get(p.name, [])
         doc["languages_known"] = language_map.get(p.name, [])
         result.append(doc)
+
+    return result
+
+
+@frappe.whitelist(allow_guest=False)
+def get_family_doctors():
+    """Return active practitioners available as Family Doctors."""
+
+    active_discount_pct = get_active_teleconsultation_discount_pct()
+
+    practitioners = frappe.db.sql(
+        """
+        SELECT
+            p.name,
+            p.full_name,
+            p.specialty,
+            p.super_specialty,
+            p.designation,
+            p.professional_summary,
+            p.online_charge AS original_online_charge,
+            p.photo,
+            p.city,
+            p.practicing_from,
+            COALESCE(AVG(pf.average_rating), 0) AS average_rating,
+            COUNT(pf.average_rating) AS rating_count
+        FROM `tabPractitioner` p
+        LEFT JOIN `tabPractitioner Feedback` pf
+            ON pf.practitioner = p.name
+        WHERE
+            p.is_active = 1
+            AND p.is_family_doctor = 1
+        GROUP BY
+            p.name,
+            p.full_name,
+            p.specialty,
+            p.super_specialty,
+            p.designation,
+            p.professional_summary,
+            p.online_charge,
+            p.photo,
+            p.city,
+            p.practicing_from
+        ORDER BY
+            p.full_name ASC
+        """,
+        as_dict=True,
+    )
+
+    if not practitioners:
+        return []
+
+    practitioner_names = [p.name for p in practitioners]
+
+    education_rows = frappe.db.get_all(
+        "Practitioner Education",
+        filters=[["parent", "in", practitioner_names]],
+        fields=["parent", "degree", "year_of_completion"],
+    )
+
+    language_rows = frappe.db.get_all(
+        "Spoken Language Option",
+        filters=[["parent", "in", practitioner_names]],
+        fields=["parent", "spoken_language_option"],
+    )
+
+    education_map = {}
+    for row in education_rows:
+        education_map.setdefault(row.parent, []).append(
+            {
+                "degree": row.degree,
+                "year_of_completion": row.year_of_completion,
+            }
+        )
+
+    language_map = {}
+    for row in language_rows:
+        language_map.setdefault(row.parent, []).append(
+            row.spoken_language_option
+        )
+
+    result = []
+
+    for practitioner in practitioners:
+        doctor = dict(practitioner)
+
+        pricing = calculate_consultation_prices(
+            doctor["original_online_charge"],
+            active_discount_pct,
+        )
+
+        doctor["original_online_charge"] = pricing["original_price"]
+        doctor["discount_pct"] = pricing["discount_pct"]
+        doctor["discounted_price"] = pricing["discounted_price"]
+        doctor["education_history"] = education_map.get(
+            practitioner.name, []
+        )
+        doctor["languages_known"] = language_map.get(
+            practitioner.name, []
+        )
+
+        result.append(doctor)
 
     return result
