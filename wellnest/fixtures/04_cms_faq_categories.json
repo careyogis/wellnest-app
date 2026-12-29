@@ -1,0 +1,30 @@
+[
+ {
+  "docstatus": 0,
+  "doctype": "CY FAQ Category",
+  "name": "General",
+  "category_name": "General",
+  "display_order": 1
+ },
+ {
+  "docstatus": 0,
+  "doctype": "CY FAQ Category",
+  "name": "Consultation",
+  "category_name": "Consultation",
+  "display_order": 2
+ },
+ {
+  "docstatus": 0,
+  "doctype": "CY FAQ Category",
+  "name": "Family Doctor",
+  "category_name": "Family Doctor",
+  "display_order": 3
+ },
+ {
+  "docstatus": 0,
+  "doctype": "CY FAQ Category",
+  "name": "Medicine Delivery",
+  "category_name": "Medicine Delivery",
+  "display_order": 4
+ }
+]
