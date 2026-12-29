@@ -78,6 +78,10 @@ update_website_context = "wellnest.utils.website.update_website_context"
 # before_install = "wellnest.install.before_install"
 # after_install = "wellnest.install.after_install"
 
+after_sync = "wellnest.utils.website_faq.initialize_faq_categories"
+
+after_migrate = "wellnest.utils.website_faq.initialize_faq_categories"
+
 # Uninstallation
 # ------------
 
@@ -136,6 +140,10 @@ doc_events = {
     },
     "Health Vault": {
         "after_insert": "wellnest.api.appointment_system_tracking.create_health_vault_patient_activity",
+    },
+    "Website Announcement": {
+        "on_update": "wellnest.utils.website_announcement.invalidate_announcement_cache",
+        "after_delete": "wellnest.utils.website_announcement.invalidate_announcement_cache",
     },
 }
 
