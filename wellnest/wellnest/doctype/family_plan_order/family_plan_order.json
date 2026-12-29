@@ -9,6 +9,7 @@
  "field_order": [
   "patient",
   "customer",
+  "family_doctor",
   "configuration",
   "base_amount",
   "final_amount",
@@ -35,6 +36,13 @@
    "label": "Customer",
    "options": "Customer",
    "reqd": 1
+  },
+  {
+   "fieldname": "family_doctor",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Family Doctor",
+   "options": "Practitioner"
   },
   {
    "fieldname": "configuration",
