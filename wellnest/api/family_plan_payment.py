@@ -41,34 +41,12 @@ def create_family_plan_order(configuration):
     if not isinstance(configuration, dict):
         frappe.throw(_("Invalid Family Plan configuration."))
 
-    family_doctor = configuration.get("family_doctor")
-
-    if not isinstance(family_doctor, str) or not family_doctor.strip():
-        frappe.throw(_("Please select a Family Doctor."))
-
-    family_doctor = family_doctor.strip()
-
-    valid_family_doctor = frappe.db.exists(
-        "Practitioner",
-        {
-            "name": family_doctor,
-            "is_active": 1,
-            "is_family_doctor": 1,
-        },
-    )
-
-    if not valid_family_doctor:
-        frappe.throw(
-            _("Selected doctor is not available as a Family Doctor.")
-        )
-
     base_amount, final_amount = calculate_family_plan_price(configuration)
 
     order = frappe.get_doc({
         "doctype": "Family Plan Order",
         "patient": patient.name,
         "customer": patient.customer,
-        "family_doctor": family_doctor,
         "configuration": json.dumps(configuration),
         "base_amount": base_amount,
         "final_amount": final_amount,
@@ -235,7 +213,7 @@ def get_active_family_plan():
             "patient": patient.name,
             "payment_status": "Paid",
         },
-        fields=["name", "configuration", "family_doctor", "creation"],
+        fields=["name", "configuration", "creation"],
         order_by="creation desc",
         limit_page_length=1,
     )
@@ -257,7 +235,6 @@ def get_active_family_plan():
         "has_active_plan": True,
         "plan_name": plan_name,
         "family_plan_order": orders[0].name,
-        "family_doctor": orders[0].family_doctor,
     }
 
 
@@ -284,7 +261,6 @@ def get_family_plan_order_status(family_plan_order):
         "has_active_plan": order.payment_status == "Paid",
         "plan_name": configuration.get("package_name") or "Paid Plan",
         "family_plan_order": order.name,
-        "family_doctor": order.family_doctor,
     }
 
 
