@@ -61,13 +61,26 @@ def get_family_profile(customer):
                     "date_of_birth": rel_patient.date_of_birth
                 })
                 
+    family_doctor = patient_doc.family_doctor
+    family_doctor_name = (
+        frappe.db.get_value(
+            "Practitioner",
+            family_doctor,
+            "full_name",
+        )
+        if family_doctor
+        else None
+    )
+
     return {
         "primary": {
             "patient": primary_patient_id,
             "full_name": primary[0].full_name,
             "relationship": "Self",
             "gender": primary[0].gender,
-            "date_of_birth": primary[0].date_of_birth
+            "date_of_birth": primary[0].date_of_birth,
+            "family_doctor": family_doctor,
+            "family_doctor_name": family_doctor_name,
         },
         "family": family
     }
