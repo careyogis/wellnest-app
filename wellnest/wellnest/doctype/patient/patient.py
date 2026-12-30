@@ -594,3 +594,80 @@ def get_doctor_patient_details(patient, appointment=None):
             ),
         },
     }
+
+
+@frappe.whitelist()
+def assign_family_doctor(practitioner):
+    """Assign an eligible Family Doctor to the logged-in Patient."""
+
+    if not frappe.session.user or frappe.session.user == "Guest":
+        frappe.throw("Please log in to select a Family Doctor.", http_status_code=401)
+
+    if not practitioner:
+        frappe.throw("Please select a Family Doctor.")
+
+    from wellnest.api.teleconsult import _get_current_customer
+
+    customer = _get_current_customer()
+
+    primary_patients = frappe.get_all(
+        "Patient",
+        filters={"customer": customer},
+        fields=["name"],
+        limit_page_length=2,
+    )
+
+    if len(primary_patients) != 1:
+        frappe.throw(
+            "A unique primary patient profile could not be found.",
+            frappe.PermissionError,
+        )
+
+    patient_name = primary_patients[0].name
+
+    # Verify that the selected practitioner is eligible.
+    doctor = frappe.db.get_value(
+        "Practitioner",
+        practitioner,
+        ["name", "full_name", "is_active", "is_family_doctor"],
+        as_dict=True,
+    )
+
+    if not doctor:
+        frappe.throw("Selected doctor not found.", http_status_code=404)
+
+    if not doctor.is_active or not doctor.is_family_doctor:
+        frappe.throw("This doctor is not available as a Family Doctor.")
+
+    # Lock the Patient row to prevent concurrent assignments.
+    patient_rows = frappe.db.sql(
+        """
+        SELECT family_doctor
+        FROM `tabPatient`
+        WHERE name = %s
+        FOR UPDATE
+        """,
+        patient_name,
+        as_dict=True,
+    )
+
+    if not patient_rows:
+        frappe.throw("Patient record not found.", http_status_code=404)
+
+    if patient_rows[0].family_doctor:
+        frappe.throw(
+            "You already have a Family Doctor assigned.",
+            http_status_code=409,
+        )
+
+    patient = frappe.get_doc("Patient", patient_name)
+    patient.family_doctor = doctor.name
+    patient.save(ignore_permissions=True)
+
+    return {
+        "success": True,
+        "patient": patient.name,
+        "family_doctor": doctor.name,
+        "family_doctor_name": doctor.full_name,
+        "message": "Family Doctor assigned successfully.",
+    }

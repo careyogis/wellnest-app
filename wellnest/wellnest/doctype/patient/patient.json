@@ -7,6 +7,7 @@
  "engine": "InnoDB",
  "field_order": [
   "customer",
+  "family_doctor",
   "abha_id",
   "gender",
   "emergency_contact",
@@ -28,6 +29,13 @@
    "fieldtype": "Link",
    "label": "Customer",
    "options": "Customer"
+  },
+  {
+   "fieldname": "family_doctor",
+   "fieldtype": "Link",
+   "label": "Family Doctor",
+   "options": "Practitioner",
+   "read_only": 1
   },
   {
    "fieldname": "abha_id",
